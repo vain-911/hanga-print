@@ -10,8 +10,8 @@ Next.js 15 (App Router, server actions) · React 19 · TypeScript · Tailwind ·
 
 ## Run locally (no accounts needed)
 ```bash
-npm install
-cp .env.example .env.local      # leave DATABASE_URL and SUPABASE_SECRET_KEY empty
+npm ci                         # verified with Node.js 26.14.0
+cp .env.example .env.local      # the template defaults to local services
 npm run setup                   # embedded dev database, seed products, operator and demo partners
 npm run dev                     # http://localhost:3000
 ```
@@ -21,10 +21,16 @@ Operator console: `/admin`.
 
 ## Checks
 ```bash
+npm run lint
 npm run typecheck
 npm test
+npm run setup
 npm run build
+npx --no-install playwright-core install chromium
+npm run test:e2e
 ```
+
+Run the browser check from a local build with the hosted Supabase environment variables empty. It starts a loopback-only server with a fresh database, local file storage, console SMS and sandbox payments. It uses port `3217` by default, or `E2E_PORT` if set. Set `E2E_BROWSER_EXECUTABLE` to use an existing Chromium-compatible browser. See [GitHub Actions](.github/workflows/ci.yml) for the complete CI sequence.
 
 ## Deploy (Vercel + Supabase)
 1. The schema is in `supabase/migrations/`. It has already been applied to the `hanga-print` project; for a new project, run that SQL in the Supabase SQL editor. It enables row-level security on every table and creates the private `private-files` bucket.

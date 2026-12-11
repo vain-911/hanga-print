@@ -1,5 +1,5 @@
 /* Creates/updates the schema and seeds starter data. Safe to run repeatedly. */
-import "dotenv/config";
+import { config } from "dotenv";
 import { migrate as migrateLite } from "drizzle-orm/pglite/migrator";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
@@ -7,6 +7,8 @@ import { createDb } from "./client";
 import * as t from "./schema";
 import { newId } from "../lib/ids";
 import { mkdirSync } from "fs";
+
+config({ path: [".env.local", ".env"], quiet: true });
 
 async function main() {
   if (!process.env.DATABASE_URL) mkdirSync("./.data", { recursive: true });

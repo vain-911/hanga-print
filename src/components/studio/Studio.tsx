@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Canvas as FCanvas, FabricObject, Rect as FRect } from "fabric";
 import { Icon } from "@/components/Icon";

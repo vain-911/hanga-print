@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-ivory text-ink font-sans antialiased; }
+:focus-visible { outline: 3px solid #2448D8; outline-offset: 2px; border-radius: 6px; }
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-primary text-white hover:bg-[#1c3bb8]; }
+  .btn-accent { @apply btn bg-accent text-accent-on hover:bg-[#e8952f]; }
+  .btn-ghost { @apply btn border border-line bg-white text-ink hover:bg-ivory; }
+  .btn-danger { @apply btn border border-danger/30 bg-white text-danger hover:bg-danger-container; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .card { @apply rounded-2xl border border-line bg-white; }
+  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none placeholder:text-slate focus:border-primary focus:ring-2 focus:ring-primary/20; }
+  .label { @apply mb-1 block text-sm font-medium text-ink; }
+  .hint { @apply mt-1 text-xs text-slate; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .badge-neutral { @apply badge bg-[#F0F0F9] text-slate; }
+  .badge-info { @apply badge bg-primary-container text-primary-on; }
+  .badge-warn { @apply badge bg-warning-container text-warning; }
+  .badge-success { @apply badge bg-success-container text-success; }
+  .badge-danger { @apply badge bg-danger-container text-danger; }
+  .h-display { @apply font-brush text-4xl leading-tight sm:text-5xl; }
+  .h-section { @apply font-brush text-3xl; }
+  .ms { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

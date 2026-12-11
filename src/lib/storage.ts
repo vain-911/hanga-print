@@ -9,8 +9,8 @@ import { STORAGE_BUCKET } from "./supabase/env";
  * Production: Supabase Storage private bucket, accessed only with the secret key on the server.
  * Local development: files on disk under STORAGE_DIR. Files are never served publicly in either mode.
  */
-const useSupabase = () => !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
-export const storageMode = () => (useSupabase() ? `Supabase Storage (${STORAGE_BUCKET}, private)` : "Local disk (development)");
+const supabaseStorageEnabled = () => !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
+export const storageMode = () => (supabaseStorageEnabled() ? `Supabase Storage (${STORAGE_BUCKET}, private)` : "Local disk (development)");
 
 const root = () => path.resolve(process.env.STORAGE_DIR || "./storage");
 function checkKey(key: string) {
@@ -29,7 +29,7 @@ async function admin() {
 
 export async function putFile(folder: string, ext: string, data: Buffer) {
   const key = checkKey(`${folder}/${newId()}.${ext}`);
-  if (useSupabase()) {
+  if (supabaseStorageEnabled()) {
     const { error } = await (await admin()).storage.from(STORAGE_BUCKET).upload(key, data, { contentType: contentType(key), upsert: false });
     if (error) throw new Error(`Upload failed: ${error.message}`);
     return key;
@@ -42,7 +42,7 @@ export async function putFile(folder: string, ext: string, data: Buffer) {
 
 export async function getFile(key: string): Promise<Buffer> {
   checkKey(key);
-  if (useSupabase()) {
+  if (supabaseStorageEnabled()) {
     const { data, error } = await (await admin()).storage.from(STORAGE_BUCKET).download(key);
     if (error || !data) throw new Error("Not found");
     return Buffer.from(await data.arrayBuffer());

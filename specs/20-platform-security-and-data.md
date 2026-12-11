@@ -31,7 +31,7 @@ Describe the shared foundations every feature relies on, so security and data de
 See `.env.example` for the full list and comments. Production needs at minimum: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` (pooler, port 6543), `SESSION_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `APP_URL`, `ADMIN_EMAIL`, with `DEV_SHOW_OTP=false` once real SMS exists.
 
 ## Migrations
-The schema is defined in `src/db/schema.ts`. `drizzle/` holds the generated SQL for local development; `supabase/migrations/20261211120000_init.sql` is the same schema plus RLS, privilege revocation and the storage bucket, and has been applied to the Supabase project.
+The schema is defined in `src/db/schema.ts`. `drizzle/` holds the generated SQL for local development. `supabase/migrations/20261211114248_init.sql` adds RLS, privilege revocation and the storage bucket. Its version matches the Supabase project's migration history.
 
 ## Quality gates
 `npm run typecheck`, `npm test` (state machine, pricing, phone), `npm run build`, and the scripted end-to-end flow (design → checkout → sandbox payment → operator fulfilment → delivered).

@@ -34,32 +34,32 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       </PageTitle>
       <section className="space-y-3" aria-labelledby="directory-title">
         <h2 id="directory-title" className="text-[24px] font-semibold">Partner directory</h2>
-        <div className="card relative max-w-full overflow-x-auto">
-          <table className="w-full min-w-[660px] text-sm">
-            <thead className="border-b border-line bg-ivory text-left text-[13px] text-slate">
-              <tr>{["Workshop", "Capabilities", "Location", "Open jobs", "Status"].map((heading) => <th key={heading} scope="col" className="px-4 py-3 font-semibold">{heading}</th>)}<th scope="col" aria-label="Workload" /></tr>
+        <div className="max-w-full lg:card lg:overflow-x-auto">
+          <table role="table" aria-label="Print partner directory" className="admin-table lg:min-w-[660px]">
+            <thead role="rowgroup" className="admin-table-head">
+              <tr role="row">{["Workshop", "Capabilities", "Location", "Open jobs", "Status"].map((heading) => <th key={heading} role="columnheader" scope="col" className="px-4 py-3 font-semibold">{heading}</th>)}<th role="columnheader" scope="col" aria-label="Workload" /></tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody role="rowgroup" className="admin-table-body">
               {partners.map((p) => {
                 const jobs = open.filter((job) => job.partnerId === p.id);
                 const late = jobs.filter(overdue).length;
-                return <tr key={p.id} className="hover:bg-ivory">
-                  <th scope="row" className="px-4 py-3 text-left font-semibold">{p.name}
+                return <tr key={p.id} role="row" className="admin-record">
+                  <th role="rowheader" scope="row" className="admin-record-cell col-span-2 text-left font-semibold">{p.name}
                     {p.contactName && <span className="block text-[13px] font-normal text-slate">{p.contactName}</span>}
                   </th>
-                  <td className="px-4 py-3">{p.capabilities.join(" · ") || "—"}</td>
-                  <td className="px-4 py-3">{p.location || "—"}</td>
-                  <td className="tabular px-4 py-3">{jobs.length} active{late > 0 && <span className="text-danger"> · {late} late</span>}</td>
-                  <td className="px-4 py-3"><span className={p.active ? "badge-success" : "badge-neutral"}>{p.active ? "Active" : "Inactive"}</span></td>
-                  <td className="whitespace-nowrap px-4 py-3"><Link href={`/admin/partners?partner=${encodeURIComponent(p.id)}#workload`} aria-label={`View workload for ${p.name}`} className="font-semibold text-primary hover:underline">View workload</Link></td>
+                  <td role="cell" className="admin-record-cell"><span className="admin-record-label" aria-hidden="true">Capabilities</span>{p.capabilities.join(" · ") || "—"}</td>
+                  <td role="cell" className="admin-record-cell"><span className="admin-record-label" aria-hidden="true">Location</span>{p.location || "—"}</td>
+                  <td role="cell" className="admin-record-cell tabular"><span className="admin-record-label" aria-hidden="true">Open jobs</span>{jobs.length} active{late > 0 && <span className="text-danger"> · {late} late</span>}</td>
+                  <td role="cell" className="admin-record-cell"><span className="admin-record-label" aria-hidden="true">Status</span><span className={p.active ? "badge-success" : "badge-neutral"}>{p.active ? "Active" : "Inactive"}</span></td>
+                  <td role="cell" className="admin-record-action"><Link href={`/admin/partners?partner=${encodeURIComponent(p.id)}#workload`} aria-label={`View workload for ${p.name}`} className="btn-ghost w-full lg:min-h-0 lg:w-auto lg:whitespace-nowrap lg:border-0 lg:bg-transparent lg:p-0 lg:text-primary lg:hover:bg-transparent lg:hover:underline">View workload</Link></td>
                 </tr>;
               })}
-              {!partners.length && <tr><td colSpan={6} className="p-6 text-center text-slate">No partners yet. Add a workshop to start assigning jobs.</td></tr>}
+              {!partners.length && <tr role="row" className="admin-record"><td role="cell" colSpan={6} className="col-span-2 py-4 text-center text-slate lg:p-6">No partners yet. Add a workshop to start assigning jobs.</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
-      {selected && <section id="workload" className="card mt-6 space-y-3 p-5" aria-labelledby="workload-title">
+      {selected && <section id="workload" tabIndex={-1} className="card mt-6 scroll-mt-20 space-y-3 p-4 sm:p-5" aria-labelledby="workload-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="workload-title" className="text-[23px] font-semibold">{selected.name} · Open jobs</h2>
           {lateCount > 0 && <span className="badge-warn">{lateCount} overdue</span>}
@@ -71,7 +71,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
               <span className="text-slate">{items.filter((item) => job.id === item.orderId).map(({ name, quantity }) => `${quantity} × ${name}`).join(", ") || "Print job"}</span>
               <span className="tabular text-slate">{dateTime(job.partnerDueAt)}</span>
               <span>{overdue(job) ? <span className="badge-danger">Overdue</span> : <StatusBadge status={job.status} />}</span>
-              <Link href={`/admin/orders/${job.id}`} className="font-semibold text-primary hover:underline">Open job</Link>
+              <Link href={`/admin/orders/${job.id}`} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">Open job</Link>
             </li>
           ))}
           {!selectedJobs.length && <li className="py-4 text-sm text-slate">No open jobs for this workshop.</li>}

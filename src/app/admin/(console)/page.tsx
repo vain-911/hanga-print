@@ -28,46 +28,51 @@ export default async function Overview() {
   return (
     <>
       <PageTitle title="Overview" sub="What needs your attention today" />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Paid orders (this month)" value={String(paid.length)} />
-        <Kpi label="Net revenue (this month)" value={rwf(revenue)} />
-        <Kpi label="Product margin (routed orders)" value={marginPct === null ? "—" : `${marginPct}%`} hint="Subtotal minus agreed partner cost" />
-        <Kpi label="New group quote requests" value={String(quotes.length)} href="/admin/quotes" />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {order.map((k) => {
-          const q = QUEUES[k];
-          const n = counts[k];
-          return (
-            <Link key={k} href={`/admin/orders?queue=${k}`} className={`card flex items-center gap-3 p-4 hover:border-primary ${n === 0 ? "opacity-60" : ""}`}>
-              <span className={`grid h-10 w-10 place-items-center rounded-xl ${q.tone === "warn" ? "bg-warning-container text-warning" : q.tone === "danger" ? "bg-danger-container text-danger" : "bg-primary-container text-primary"}`}><Icon name={q.icon} /></span>
-              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{q.label}</p><p className="truncate text-xs text-slate">{q.hint}</p></div>
-              <span className="tabular text-2xl font-bold">{n}</span>
-            </Link>
-          );
-        })}
-      </div>
-
-      <section className="mt-8">
+      <section className="mb-5">
         <h2 className="mb-3 font-semibold">Follow-ups</h2>
-        {attention.length === 0 ? <p className="card p-4 text-sm text-slate">Nothing overdue. 🎉</p> : (
+        {attention.length === 0 ? <p className="card p-4 text-sm text-slate">Nothing overdue.</p> : (
           <ul className="card divide-y divide-line">
             {attention.map((o) => (
               <li key={o.id}><Link href={`/admin/orders/${o.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-ivory">
                 <span className="font-semibold">{orderNo(o.number)}</span><StatusBadge status={o.status} />
                 <span className="text-sm text-warning">{isOverdue(o)}</span>
-                <span className="ml-auto text-xs text-slate">{o.customerName} · updated {dateTime(o.updatedAt)}</span>
+                <span className="w-full text-xs text-slate sm:ml-auto sm:w-auto">{o.customerName} · updated {dateTime(o.updatedAt)}</span>
               </Link></li>
             ))}
           </ul>
         )}
+      </section>
+
+      <h2 className="mb-3 text-lg font-semibold">Work queues</h2>
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+        {order.map((k) => {
+          const q = QUEUES[k];
+          const n = counts[k];
+          return (
+            <Link key={k} href={`/admin/orders?queue=${k}`} className="card flex min-h-16 items-center gap-3 p-3 hover:border-primary sm:p-4">
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${q.tone === "warn" ? "bg-warning-container text-warning" : q.tone === "danger" ? "bg-danger-container text-danger" : "bg-primary-container text-primary"}`}><Icon name={q.icon} /></span>
+              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{q.label}</p><p className="text-xs text-slate">{q.hint}</p></div>
+              <span className={`tabular text-xl font-semibold ${n ? "text-ink" : "text-slate"}`}>{n}</span>
+              <Icon name="chevron_right" size={16} className="text-slate" />
+            </Link>
+          );
+        })}
+      </div>
+
+      <section className="mt-6" aria-labelledby="month-title">
+        <h2 id="month-title" className="mb-3 text-lg font-semibold">This month</h2>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+          <Kpi label="Paid orders" value={String(paid.length)} />
+          <Kpi label="Net revenue" value={rwf(revenue)} />
+          <Kpi label="Product margin (routed orders)" value={marginPct === null ? "—" : `${marginPct}%`} hint="Subtotal minus agreed partner cost" />
+          <Kpi label="New group quote requests" value={String(quotes.length)} href="/admin/quotes" />
+        </div>
       </section>
     </>
   );
 }
 
 function Kpi({ label, value, hint, href }: { label: string; value: string; hint?: string; href?: string }) {
-  const body = (<><p className="text-xs font-medium text-slate">{label}</p><p className="tabular mt-1 text-2xl font-bold">{value}</p>{hint && <p className="text-[11px] text-slate">{hint}</p>}</>);
-  return href ? <Link href={href} className="card p-4 hover:border-primary">{body}</Link> : <div className="card p-4">{body}</div>;
+  const body = (<><p className="text-xs font-medium text-slate">{label}</p><p className="tabular mt-1 break-words text-xl font-bold sm:text-2xl">{value}</p>{hint && <p className="text-[11px] text-slate">{hint}</p>}</>);
+  return href ? <Link href={href} className="card p-3 hover:border-primary sm:p-4">{body}</Link> : <div className="card p-3 sm:p-4">{body}</div>;
 }

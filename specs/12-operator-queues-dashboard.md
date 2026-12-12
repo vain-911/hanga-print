@@ -31,6 +31,7 @@ Completed orders and cancelled orders with nothing owed belong to no queue.
 1. **Overview page:** a card per working queue (review, route, print, proofs, production, QC, out/ready, refund) with its count linking to the filtered list, a list of orders needing attention (overdue hints), plus KPIs for the current month: paid orders, net revenue, product margin (subtotal minus agreed partner cost on routed orders), and new group quote requests.
 2. **Orders list:** the latest 500 orders, newest first, with status badge, proof badge, flags, total and age; filter by queue; completed and closed orders hidden unless "all" is chosen.
 3. Cards appear in workflow order, starting with items needing review. Awaiting-payment orders are reachable from the orders list.
+4. On phones and tablets, the console uses bottom tabs for Overview, Production, Partners, and More. More contains group quotes, products and prices, settings, and sign-out. Overview shows follow-ups and work queues before monthly metrics. The production queue and partner directory show stacked records with their primary action inside each record. The desktop console keeps the sidebar and tables.
 
 ## Acceptance criteria
 - A newly paid order shows in **Ready to route** within one page load.

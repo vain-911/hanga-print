@@ -57,7 +57,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
         {partners.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} — {p.capabilities.join(", ")}</option>)}
       </select>
       <div><label className="label" htmlFor="job-cost">Agreed partner cost in RWF (optional)</label><input id="job-cost" name="cost" className="input" inputMode="numeric" defaultValue={o.partnerCost ?? ""} /></div>
-      <div><label htmlFor="job-due" className="label">Due date and time (Kigali)</label><input id="job-due" name="due" type="datetime-local" className="input" defaultValue={dueInput} /></div>
+      <div><label htmlFor="job-due" className="label">Due date and time (Kigali)</label><input id="job-due" name="due" type="datetime-local" className="input min-w-0 max-w-full" defaultValue={dueInput} /></div>
     </ActionForm>
   );
   const printFiles = (
@@ -66,14 +66,14 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
       {items.map((i) => {
         const d = designs.find((x) => x.id === i.designId);
         return (
-          <div key={i.id} className="flex flex-wrap gap-4 p-5">
-            <div className="flex gap-2">
+          <div key={i.id} className="flex flex-wrap gap-4 p-4 sm:p-5">
+            <div className="flex min-w-0 flex-wrap gap-2">
               {d?.sides.filter((s) => s.hasArtwork).map((s) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={s.side} src={`/api/media/design/${d.id}?side=${s.side}`} alt={`${s.side} mockup`} className="h-28 w-28 rounded-xl border border-line bg-ivory object-cover" />
               ))}
             </div>
-            <div className="min-w-48 flex-1 text-sm">
+            <div className="min-w-0 basis-full break-words text-sm sm:min-w-48 sm:flex-1">
               <p className="font-semibold">{i.quantity} × {i.productName}</p>
               <p className="text-slate">{i.colorName}{i.size ? ` · size ${i.size}` : ""}</p>
               <p className="text-slate">{i.priceBreakdown.map((p) => `${p.label} ${rwf(p.amount)}`).join(" + ")} = {rwf(i.unitPrice)} each</p>
@@ -111,7 +111,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <Link href="/admin/orders" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+      <Link href="/admin/orders" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
         <Icon name="arrow_back" size={17} /> Production queue
       </Link>
       <PageTitle title={o.status === "QC" ? "Quality check" : readyToRoute ? "Assign a print partner" : `Job ${n}`} sub={o.status === "QC" ? "Inspect the finished prints before the order leaves HangaPrint." : readyToRoute ? `Job ${n} · ${jobDescription}` : jobDescription || `Placed ${dateTime(o.createdAt)}`}>
@@ -125,11 +125,11 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
         {can("send_to_qc") && <ActionForm action={bind(A.qcAction)} submit="Partner finished → Quality check" />}
       </section>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,35.5%)]">
-        <div className="space-y-6">
+      <div className="grid gap-5 [overflow-wrap:anywhere] xl:grid-cols-[minmax(0,1fr)_minmax(300px,35.5%)]">
+        <div className="min-w-0 space-y-5">
           {readyToRoute && <section id="assign-workshop" className="card space-y-4 p-5">
             <h2 className="text-[24px] font-semibold">Choose a workshop</h2>
-            {partners.some((workshop) => workshop.active) ? assignmentForm : <p className="text-sm text-slate">Add an active workshop from <Link href="/admin/partners" className="font-semibold text-primary">Print partners</Link> before assigning this job.</p>}
+            {partners.some((workshop) => workshop.active) ? <div className="max-lg:[&_button]:w-full">{assignmentForm}</div> : <p className="text-sm text-slate">Add an active workshop from <Link href="/admin/partners" className="font-semibold text-primary">Print partners</Link> before assigning this job.</p>}
           </section>}
           {o.status !== "IN_PRODUCTION" && !readyToRoute && (
             <section className="card p-5">
@@ -149,7 +149,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
                       <label className="flex items-center gap-2 rounded-xl bg-danger-container p-3 text-sm"><input type="radio" name="result" value="fail" className="accent-primary" /> Fail — reprint</label>
                     </div>
                     <textarea aria-label="Inspection notes" name="notes" className="input min-h-20" placeholder="Checks: placement, colours, print quality, quantity, sizes… (required if failed)" />
-                    <div><label htmlFor="qc-photo" className="label">Photo <span className="font-normal text-slate">(recommended)</span></label><input id="qc-photo" type="file" name="photo" accept="image/*" className="text-sm" /></div>
+                    <div><label htmlFor="qc-photo" className="label">Photo <span className="font-normal text-slate">(recommended)</span></label><input id="qc-photo" type="file" name="photo" accept="image/*" className="max-w-full text-sm" /></div>
                   </ActionForm>
                 )}
                 {can("complete") && (
@@ -186,7 +186,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
               {(can("request_proof") || o.proofStatus === "CHANGES_REQUESTED") && o.status === "PAID" && (
                 <Collapsible label={o.proofStatus === "CHANGES_REQUESTED" ? "Send updated proof" : "Request customer proof"} icon="fact_check">
                   <ActionForm action={bind(A.proofAction)} submit="Send proof to customer">
-                    <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required className="text-sm" />
+                    <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required className="max-w-full text-sm" />
                     <textarea name="note" className="input min-h-20" placeholder="What should the customer check? e.g. ‘Your photo is low resolution — this is how it will look.’" />
                     <p className="hint">Production is blocked until the customer approves, or you waive it. Overdue after 48 h.</p>
                   </ActionForm>

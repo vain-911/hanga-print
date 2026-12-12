@@ -9,7 +9,7 @@ Catch unprintable artwork before the customer pays, and give partners a clean pr
 ### Automatic checks (in the studio)
 | Check | Rule | Result |
 |---|---|---|
-| Out of bounds | Any artwork outside the print-area rectangle | Add-to-cart blocked |
+| Out of bounds | Tee layer centre off the garment, or mug artwork outside the print-area rectangle | Add-to-cart blocked |
 | Effective DPI | `image native width ÷ printed width in inches`, lowest over all images | **< 72:** blocked. **< 150:** warning, order will be flagged `LOW_RESOLUTION` |
 | Empty design | No image and no text on any side | Blocked |
 
@@ -17,6 +17,7 @@ Thresholds come from `LOW_DPI_BLOCK = 72` and `LOW_DPI_WARN = 150` in `config.ts
 
 ### Export
 - Per decorated side the studio exports a **transparent PNG** of the print area at `PRINT_DPI = 200`, capped at 4000 px wide to keep uploads small.
+- A tee file covers the whole front or back panel including its sleeves. The job sheet carries its physical dimensions. Previously ordered chest-only print files keep their original framing.
 - A **JPEG mockup preview** (0.75× scale) is exported once per side.
 - Original uploaded images are stored untouched.
 - All files go to private storage (see 18) and are referenced by key from the design.

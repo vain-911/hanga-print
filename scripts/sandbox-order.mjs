@@ -80,6 +80,7 @@ async function placeOrder(customer) {
   await customer.locator('a[href="/products/classic-tee"]').first().click();
   await customer.getByRole("link", { name: /Customize this tee/ }).click();
   await customer.getByRole("button", { name: /Add text/ }).click();
+  await customer.getByRole("button", { name: "Left sleeve", exact: true }).click();
   await customer.context().setOffline(true);
   await customer.getByRole("textbox", { name: "Text", exact: true }).fill("Hanga Print");
   await customer.getByRole("radio", { name: "M", exact: true }).click();
@@ -177,6 +178,25 @@ async function fulfilOrder(operator, orderPath) {
   const download = await operator.request.get(new URL(printPath, base).href);
   assert.ok(download.ok(), "Operator can download the front print file");
   assert.match(download.headers()["content-type"], /image\/png/);
+
+  const sleevePrinted = await operator.evaluate(async path => {
+    const bitmap = await createImageBitmap(await (await fetch(path)).blob());
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0, 128, 128);
+    bitmap.close();
+    const rgba = context.getImageData(0, 0, 128, 128).data;
+    let ink = 0;
+    for (let i = 3; i < rgba.length; i += 4) {
+      if (!rgba[i]) continue;
+      const x = ((i - 3) / 4) % 128;
+      if (x < 98) return false;
+      ink++;
+    }
+    return ink > 0;
+  }, printPath);
+  assert.ok(sleevePrinted, "The restored cart design exports ink at the wearer's left sleeve");
 
   await operator.getByRole("heading", { name: "Assign a print partner" }).waitFor();
   const partner = await operator.getByRole("option", { name: /Demo Partner A/ }).getAttribute("value");

@@ -74,5 +74,12 @@ body:has(.first-visit-dialog[open]) { overflow: hidden; }
   .h-section { @apply text-[28px] font-bold leading-tight tracking-tight sm:text-[38px]; }
   .ms { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; }
   .tabular { font-variant-numeric: tabular-nums; }
+  .admin-table { @apply block w-full text-sm lg:table; }
+  .admin-table-head { @apply sr-only border-b border-line bg-ivory text-left text-[13px] text-slate lg:not-sr-only lg:table-header-group; }
+  .admin-table-body { @apply grid gap-3 lg:table-row-group lg:divide-y lg:divide-line; }
+  .admin-record { @apply card grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-3 p-4 lg:table-row lg:rounded-none lg:border-0 lg:p-0 lg:hover:bg-ivory; }
+  .admin-record-cell { @apply min-w-0 break-words lg:px-4 lg:py-3; }
+  .admin-record-label { @apply mb-0.5 block text-xs font-medium text-slate lg:hidden; }
+  .admin-record-action { @apply col-span-2 flex justify-between gap-3 border-t border-line pt-3 lg:table-cell lg:border-0 lg:px-4 lg:py-3; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

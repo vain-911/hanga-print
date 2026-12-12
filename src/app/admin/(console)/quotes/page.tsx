@@ -17,14 +17,14 @@ export default async function Quotes() {
       <div className="space-y-3">
         {quotes.map((q) => (
           <div key={q.id} className="card flex flex-wrap items-start gap-4 p-5">
-            <div className="min-w-60 flex-1 text-sm">
+            <div className="min-w-0 basis-full break-words text-sm sm:flex-1">
               <p className="font-semibold">{q.name}{q.organization && ` · ${q.organization}`}</p>
               <p><a className="text-primary" href={`https://wa.me/${q.phone.replace("+", "")}`} target="_blank">{displayPhone(q.phone)}</a> · {dateTime(q.createdAt)}</p>
               <p className="mt-2"><b>{q.quantity} × {q.product}</b>{q.deadline && ` · needed ${q.deadline}`}</p>
               {q.notes && <p className="mt-1 whitespace-pre-line text-slate">{q.notes}</p>}
             </div>
-            <ActionForm action={setQuoteStatus.bind(null, q.id) as never} submit="Update" variant="btn-ghost btn-sm" className="flex items-end gap-2 space-y-0">
-              <select name="status" defaultValue={q.status} className="input w-36">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+            <ActionForm action={setQuoteStatus.bind(null, q.id) as never} submit="Update" variant="btn-ghost" className="flex w-full flex-wrap items-end gap-2 space-y-0 sm:w-auto">
+              <select aria-label="Quote status" name="status" defaultValue={q.status} className="input min-w-0 flex-1 sm:w-36">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
             </ActionForm>
           </div>
         ))}

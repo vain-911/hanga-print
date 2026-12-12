@@ -19,7 +19,7 @@ export default async function SandboxPage({ params, searchParams }: { params: Pr
   const back = `/pay/${order.id}?t=${sp.t ?? order.accessToken}`;
   return (
     <div className="container-x max-w-sm py-12">
-      <div className="rounded-[32px] border-8 border-ink bg-white p-6 shadow-xl">
+      <div className="rounded-[32px] border-8 border-ink bg-surface p-6 shadow-xl">
         <p className="badge-warn mb-4"><Icon name="science" size={14} /> Test simulator — no real money</p>
         <p className="text-sm text-slate">Mobile Money request</p>
         <p className="tabular mt-1 text-3xl font-bold">{rwf(pay.amount)}</p>

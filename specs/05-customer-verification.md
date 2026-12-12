@@ -10,8 +10,8 @@ Identify customers by their mobile number without passwords. The verified phone 
 2. **Send code:** a 6-digit code, valid for 10 minutes, sent by SMS. Maximum **3 codes per phone per 10 minutes**.
 3. **Verify code:** maximum **5 wrong attempts** per code, after which it is locked. A used code cannot be reused.
 4. Codes are stored only as a salted SHA-256 hash.
-5. On success a customer row is created (or found by phone) and a signed session cookie `hh_c` is set: httpOnly, `SameSite=Lax`, secure in production, **30 days**.
-6. **Account page** (`/account`): signed-out visitors sign in with their phone; signed-in customers see their orders with status, date and total, and can sign out (`POST /api/logout`).
+5. On success a customer identity is created (or found by phone) and a signed session cookie `hh_c` is set: httpOnly, `SameSite=Lax`, secure in production, **30 days**.
+6. **Order lookup and optional account** (`/account`): a verified guest can see their orders and sign out (`POST /api/logout`). Setting up an account is an explicit step after verification (21).
 7. **Dev convenience:** while `SMS_PROVIDER=console` and `DEV_SHOW_OTP` is not `false`, the code is shown on screen. This must be turned off before launch.
 
 ## Acceptance criteria

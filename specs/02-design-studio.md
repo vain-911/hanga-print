@@ -19,6 +19,15 @@ The core of the product: customers customise a T-shirt or mug in the browser, se
 ## Saved design
 A design stores per side: the Fabric canvas JSON, the exported print file key, the mockup preview key, a `hasArtwork` flag and the lowest effective DPI. It also stores the original uploads and the computed `checks` (`outOfBounds`, `lowResolution`, `minDpi`).
 
+## Implementation steps for local draft recovery
+
+1. Reuse the editable artwork JSON for each print side. Store original local image files in IndexedDB alongside the draft, with stable upload indices for duplicates and cart edits.
+2. Checkpoint changes to layers and product options. Restore the draft before enabling editing. Give each product a new-design draft and each cart-item revision a separate edit draft.
+3. Report local save status, preserve drafts when the network or checkout fails, and clear the matching draft after successful submission. A stale browser tab must not overwrite another tab’s newer work.
+4. Verify immediate refresh, offline edits followed by reconnection, image restoration, product isolation, and successful cart save and cleanup.
+
+Drafts belong to this browser profile. Reopening the server-rendered studio requires connectivity. The checkout API remains the point where a design is saved to the server.
+
 ## Validation on the server (`POST /api/designs`)
 - Product exists and is active; colour is one of the product's colours; size is valid for the product (and absent for products without sizes).
 - Quantity is an integer from 1 to 24; 1 or 2 sides.

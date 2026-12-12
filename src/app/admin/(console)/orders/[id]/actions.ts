@@ -26,7 +26,12 @@ export async function assignAction(id: string, _p: R, f: FormData) {
     const due = str(f, "due");
     const cost = intOrNull(str(f, "cost"));
     if (cost !== null && Number.isNaN(cost)) throw new svc.RuleError("Partner cost must be a number.");
-    return svc.assignPartner(id, a, str(f, "partnerId"), cost, due ? new Date(`${due}T18:00:00+02:00`) : null);
+    if (due && !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(due)) {
+      throw new svc.RuleError("Enter a valid due date and time.");
+    }
+    const deadline = due ? new Date(`${due.length === 10 ? `${due}T18:00` : due}:00+02:00`) : null;
+    if (deadline && Number.isNaN(deadline.getTime())) throw new svc.RuleError("Enter a valid due date and time.");
+    return svc.assignPartner(id, a, str(f, "partnerId"), cost, deadline);
   });
 }
 export async function reviewedAction(id: string) { return run(id, (a) => svc.markReviewed(id, a)); }

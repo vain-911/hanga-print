@@ -21,9 +21,10 @@ HangaPrint is a single-brand online shop where customers customise T-shirts and 
 | Automatic artwork checks | Blocks add-to-cart if artwork leaves the print area. Warns on low resolution (< 150 DPI effective); the order is **flagged** for operator review. |
 | Print files | Studio exports a transparent print-ready PNG per side at target DPI + a mockup preview; original uploads kept. Stored privately. |
 | Cart | Anonymous cart (cookie). Prices always recomputed on the server. |
-| Checkout | Name, phone (verified by SMS OTP), Kigali delivery or free pickup, mandatory **"Print as shown"** approval, policy acceptance. Idempotent order creation. |
+| Checkout | Guest checkout with name and SMS-verified phone, Kigali delivery or free pickup, mandatory **"Print as shown"** approval, policy acceptance. Idempotent order creation. |
 | Mobile Money payment | Provider adapter interface. Ships with a **Sandbox** adapter (simulates success / pending / failure). Signed webhook, duplicate/late events ignored safely, amount + currency verified. |
-| Order tracking | Private link (token) sent by SMS + “My orders” after OTP sign-in. Single customer-facing status, timeline. |
+| Order tracking | Private link (token) sent by SMS and phone-verified order lookup. Single customer-facing status and timeline. |
+| Optional customer account | Explicit opt-in with a verified phone. Dashboard with order history and filters, a verified number, and editable profile name. Available after payment or from the shop navigation. |
 | Conditional proof | Only when the operator requests it (see §5). Customer approves or asks for a change on the order page. |
 | Bulk / group quote request | Form only (product, quantity, deadline, contact). Operator quotes manually. |
 

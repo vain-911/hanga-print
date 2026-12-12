@@ -15,6 +15,7 @@ Describe the shared foundations every feature relies on, so security and data de
 ## Data
 - 18 tables: `products`, `customers`, `otp_codes`, `designs`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `payment_events`, `proofs`, `qc_checks`, `refunds`, `order_events`, `partners`, `quote_requests`, `admin_users`, `settings`.
 - Money is **integer RWF**. Timestamps are UTC and displayed in Africa/Kigali.
+- Customer rows are created for verified guest identities. A nullable `customers.account_created_at` records explicit account opt-in (21).
 - Orders keep snapshots (price, product name, colour name) so later catalogue edits do not rewrite history.
 - Indexes cover order lookups by customer and status, per-order child tables, cart items and quote status; idempotency and order number are unique.
 
@@ -31,10 +32,10 @@ Describe the shared foundations every feature relies on, so security and data de
 See `.env.example` for the full list and comments. Production needs at minimum: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` (pooler, port 6543), `SESSION_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `APP_URL`, `ADMIN_EMAIL`, with `DEV_SHOW_OTP=false` once real SMS exists.
 
 ## Migrations
-The schema is defined in `src/db/schema.ts`. `drizzle/` holds the generated SQL for local development. `supabase/migrations/20261211114248_init.sql` adds RLS, privilege revocation and the storage bucket. Its version matches the Supabase project's migration history.
+The schema is defined in `src/db/schema.ts`. `drizzle/` holds the generated SQL for local development. `supabase/migrations/20261211114248_init.sql` adds RLS, privilege revocation and the storage bucket. Its version matches the Supabase project's migration history. The optional account migration adds a nullable activation timestamp without changing existing customer ownership or access rules.
 
 ## Quality gates
-`npm run typecheck`, `npm test` (state machine, pricing, phone), `npm run build`, and the scripted end-to-end flow (design → checkout → sandbox payment → operator fulfilment → delivered).
+`npm run typecheck`, `npm test` (state machine, pricing, phone), `npm run build`, and the scripted end-to-end flow (design → guest checkout → sandbox payment → optional account and order isolation → operator fulfilment → delivered).
 
 ## Open items before launch
 Real payment and SMS providers; custom domain and `APP_URL`; error monitoring and uptime alerts; database backups policy (Supabase plan dependent); legal text for terms, privacy and refunds; load check of the studio on low-end Android phones.

@@ -21,7 +21,7 @@ export const FLAG_LABEL: Record<string, string> = {
 export function PageTitle({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-bold tracking-tight">{title}</h1>{sub && <p className="text-sm text-slate">{sub}</p>}</div>
+      <div><h1 className="text-[32px] font-bold leading-[1.04] tracking-tight lg:text-[42px]">{title}</h1>{sub && <p className="mt-2 text-base text-slate">{sub}</p>}</div>
       {children}
     </div>
   );

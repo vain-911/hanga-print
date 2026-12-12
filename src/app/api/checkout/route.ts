@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, t } from "@/db";
 import { getCart, getSetting, readCartId } from "@/lib/data";
 import { getCustomerSession } from "@/lib/session";
@@ -17,6 +17,7 @@ const Body = z.object({
   addressNotes: z.string().trim().max(300).optional(),
   printAsShown: z.literal(true),
   acceptPolicy: z.literal(true),
+  deferPayment: z.boolean().optional(),
   idempotencyKey: z.string().min(10).max(64),
 });
 
@@ -49,7 +50,9 @@ export async function POST(req: Request) {
   const accessToken = newToken();
 
   await db.transaction(async (tx) => {
-    await tx.update(t.customers).set({ name: b.name }).where(eq(t.customers.id, session.cid));
+    await tx.update(t.customers).set({ name: b.name }).where(and(
+      eq(t.customers.id, session.cid), isNull(t.customers.accountCreatedAt),
+    ));
     await tx.insert(t.orders).values({
       id: orderId, customerId: session.cid, customerName: b.name, phone: session.phone, status: "PENDING_PAYMENT",
       fulfillment: b.fulfillment, district: b.fulfillment === "DELIVERY" ? b.district : null,
@@ -69,10 +72,12 @@ export async function POST(req: Request) {
     if (cartId) await tx.delete(t.cartItems).where(and(eq(t.cartItems.cartId, cartId)));
   });
 
-  try {
-    await startPayment(orderId);
-  } catch (e) {
-    console.error("payment init failed", e);
+  if (!b.deferPayment) {
+    try {
+      await startPayment(orderId);
+    } catch (e) {
+      console.error("payment init failed", e);
+    }
   }
   return NextResponse.json({ orderId, next: `/pay/${orderId}?t=${accessToken}` });
 }

@@ -3,64 +3,44 @@ import Image from "next/image";
 import { listProducts } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { Icon } from "@/components/Icon";
-import { BRAND } from "@/lib/config";
+import { FirstVisitWelcome } from "@/components/shop/FirstVisitWelcome";
+import { getCustomerSession } from "@/lib/session";
 
 export default async function Home() {
-  const products = await listProducts();
+  const [products, session] = await Promise.all([listProducts(), getCustomerSession()]);
   return (
     <>
-      <section className="container-x grid items-center gap-10 py-10 md:grid-cols-2 md:py-16">
-        <div>
-          <p className="badge-info mb-4"><Icon name="verified" size={14} /> Printed & quality-checked in Kigali</p>
-          <h1 className="h-display">{BRAND.tagline}</h1>
-          <p className="mt-4 max-w-md text-lg text-slate">Design a T-shirt or mug in minutes, pay with Mobile Money, and we take care of printing, quality checks and delivery.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="#products" className="btn-primary px-5 py-3 text-base"><Icon name="brush" /> Start designing</Link>
-            <Link href="/bulk" className="btn-ghost px-5 py-3 text-base">Order for a group</Link>
+      {!session && <FirstVisitWelcome />}
+      <section className="mx-auto max-w-[1440px] md:px-8 md:pt-6 lg:px-14 xl:px-20">
+        <div className="grid overflow-hidden bg-deep text-white md:grid-cols-[48fr_52fr] md:rounded-[16px]">
+          <div className="flex flex-col justify-center gap-4 px-5 pb-7 pt-7 sm:px-8 lg:gap-5 lg:px-11 lg:py-10">
+            <h1 className="text-[clamp(2.3rem,11vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.025em] md:text-[clamp(2.25rem,5.05vw,4.5625rem)]">
+              Make it yours.<br />Print it in Kigali.
+            </h1>
+            <p className="max-w-[470px] text-base leading-snug text-on-deep lg:text-[19px]">Add your artwork or text to a T-shirt or mug. Preview it online, pay with Mobile Money, and choose delivery or pickup.</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Link href="#products" className="btn bg-white text-deep hover:bg-on-deep">Start designing</Link>
+              <Link href="/bulk" className="btn px-1 text-white hover:underline">Group orders</Link>
+            </div>
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate">
-            <li className="flex items-center gap-1.5"><Icon name="payments" size={18} className="text-primary" /> MTN MoMo & Airtel Money</li>
-            <li className="flex items-center gap-1.5"><Icon name="local_shipping" size={18} className="text-primary" /> Kigali delivery or pickup</li>
-          </ul>
-        </div>
-        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white">
-          <Image src="/img/hero.webp" alt="Custom printed products" fill priority sizes="(max-width: 768px) 100vw, 560px" className="object-cover" />
-        </div>
-      </section>
-
-      <section id="products" className="container-x scroll-mt-20 py-6">
-        <h2 className="h-section mb-6">Pick a product</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((p) => <ProductCard key={p.id} p={p} />)}
-        </div>
-      </section>
-
-      <section className="container-x py-12">
-        <h2 className="h-section mb-6">How it works</h2>
-        <ol className="grid gap-4 md:grid-cols-4">
-          {[
-            ["design_services", "Design it", "Upload your image or add text in our studio. You see exactly where it prints."],
-            ["payments", "Pay with MoMo", "Secure Mobile Money checkout. Your price is final, no surprises."],
-            ["fact_check", "We print & check", "A trusted local workshop prints it. We quality-check every order before it leaves."],
-            ["local_shipping", "Delivered", "Kigali delivery to your door, or free pickup."],
-          ].map(([icon, title, text], i) => (
-            <li key={title} className="card p-5">
-              <Icon name={icon} className="text-primary" size={28} />
-              <p className="mt-3 font-semibold">{i + 1}. {title}</p>
-              <p className="mt-1 text-sm text-slate">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="container-x">
-        <div className="card flex flex-col items-start justify-between gap-4 bg-primary p-6 text-white sm:flex-row sm:items-center md:p-8">
-          <div>
-            <p className="font-brush text-3xl">Need 25+ pieces?</p>
-            <p className="mt-1 text-white/80">Staff shirts, school clubs, events, church groups — get a quote for your quantity and date.</p>
+          <div className="relative h-[252px] md:h-auto md:min-h-[365px] xl:min-h-[440px]">
+            <Image src="/img/hero.webp" alt="Custom printed T-shirt and mug beside their packaging" fill priority sizes="(max-width: 767px) 100vw, 52vw" className="object-cover" />
           </div>
-          <Link href="/bulk" className="btn-accent px-5 py-3">Request a quote</Link>
         </div>
+      </section>
+      <div className="bg-surface">
+        <ul className="container-x flex flex-wrap gap-x-5 gap-y-2 py-4 text-[13px] font-medium text-slate sm:gap-x-8 sm:text-[15px]">
+          <li className="flex items-center gap-1.5"><Icon name="local_shipping" size={18} className="text-primary" /> Kigali delivery or pickup</li>
+          <li className="flex items-center gap-1.5"><Icon name="smartphone" size={18} className="text-primary" /> Mobile Money</li>
+        </ul>
+      </div>
+      <section id="products" className="container-x scroll-mt-5 pb-8 pt-7 md:pb-12 md:pt-9">
+        <h2 className="h-section mb-5">Choose what to print</h2>
+        {products.length ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:gap-6">
+            {products.map((p) => <ProductCard key={p.id} p={p} />)}
+          </div>
+        ) : <p className="text-slate">There are no products available to print right now.</p>}
       </section>
     </>
   );

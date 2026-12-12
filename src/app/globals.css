@@ -2,31 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light;
+  --ivory: 245 246 250;
+  --surface: 255 255 255;
+  --ink: 23 34 68;
+  --slate: 82 97 123;
+  --line: 221 227 238;
+  --outline: 170 171 179;
+  --primary: 36 72 216;
+  --primary-container: 232 238 255;
+  --primary-on: 23 42 119;
+  --primary-button: 36 72 216;
+  --primary-hover: 28 59 184;
+  --neutral-container: 240 240 249;
+  --success: 32 90 69;
+  --success-container: 229 243 235;
+  --warning: 120 69 9;
+  --warning-container: 255 240 216;
+  --danger: 154 52 58;
+  --danger-container: 252 236 239;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ivory: 16 24 39;
+  --surface: 25 36 56;
+  --ink: 239 243 252;
+  --slate: 177 190 211;
+  --line: 57 73 97;
+  --outline: 132 146 168;
+  --primary: 165 185 255;
+  --primary-container: 39 59 116;
+  --primary-on: 220 229 255;
+  --primary-button: 56 88 218;
+  --primary-hover: 41 73 197;
+  --neutral-container: 37 50 72;
+  --success: 165 224 198;
+  --success-container: 32 61 56;
+  --warning: 255 210 145;
+  --warning-container: 73 55 36;
+  --danger: 255 173 181;
+  --danger-container: 74 43 59;
+}
 html { -webkit-text-size-adjust: 100%; }
+::selection { background: #CCD8FF; color: #172244; }
 body { @apply bg-ivory text-ink font-sans antialiased; }
-:focus-visible { outline: 3px solid #2448D8; outline-offset: 2px; border-radius: 6px; }
+body:has(.first-visit-dialog[open]) { overflow: hidden; }
+:focus-visible { outline: 3px solid rgb(var(--primary)); outline-offset: 2px; border-radius: 6px; }
 
 @layer components {
-  .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-primary text-white hover:bg-[#1c3bb8]; }
+  .container-x { @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-14 xl:px-20; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl min-h-[46px] px-4 py-2.5 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-primary-button text-white hover:bg-primary-hover; }
   .btn-accent { @apply btn bg-accent text-accent-on hover:bg-[#e8952f]; }
-  .btn-ghost { @apply btn border border-line bg-white text-ink hover:bg-ivory; }
-  .btn-danger { @apply btn border border-danger/30 bg-white text-danger hover:bg-danger-container; }
-  .btn-sm { @apply px-3 py-1.5 text-xs; }
-  .card { @apply rounded-2xl border border-line bg-white; }
-  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none placeholder:text-slate focus:border-primary focus:ring-2 focus:ring-primary/20; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-ivory; }
+  .btn-danger { @apply btn border border-danger/30 bg-surface text-danger hover:bg-danger-container; }
+  .btn-sm { @apply min-h-9 px-3 py-1.5 text-xs; }
+  .card { @apply rounded-2xl border border-line bg-surface; }
+  .input { @apply w-full rounded-xl border border-line bg-surface min-h-11 px-3 py-2.5 text-base outline-none placeholder:text-slate focus:border-primary focus:ring-2 focus:ring-primary/20; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-slate; }
   .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
-  .badge-neutral { @apply badge bg-[#F0F0F9] text-slate; }
+  .badge-neutral { @apply badge bg-neutral-container text-slate; }
   .badge-info { @apply badge bg-primary-container text-primary-on; }
   .badge-warn { @apply badge bg-warning-container text-warning; }
   .badge-success { @apply badge bg-success-container text-success; }
   .badge-danger { @apply badge bg-danger-container text-danger; }
-  .h-display { @apply font-brush text-4xl leading-tight sm:text-5xl; }
-  .h-section { @apply font-brush text-3xl; }
+  .h-display { @apply text-4xl font-bold leading-[1.04] tracking-tight sm:text-[46px]; }
+  .customer-flow { @apply mx-auto w-full max-w-[1224px] px-5 py-6 sm:px-8 md:py-10; }
+  .h-section { @apply text-[28px] font-bold leading-tight tracking-tight sm:text-[38px]; }
   .ms { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; }
   .tabular { font-variant-numeric: tabular-nums; }
 }

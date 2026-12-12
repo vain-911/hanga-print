@@ -13,12 +13,13 @@ This file is the entry point. Each feature has its own spec in [`specs/`](specs/
 | 02 | [Design studio](specs/02-design-studio.md) | Upload and text editor on a live mockup; front/back; add to cart | Built |
 | 03 | [Artwork checks and print files](specs/03-artwork-checks-and-print-files.md) | Print-area and DPI checks, print-ready PNG export | Built |
 | 04 | [Cart](specs/04-cart.md) | Anonymous cart, server-side pricing | Built |
-| 05 | [Customer verification](specs/05-customer-verification.md) | Phone OTP sign-in, rate limits, account page | Built (SMS stub) |
+| 05 | [Customer verification](specs/05-customer-verification.md) | Phone OTP for guest checkout, order lookup and account sign-in | Built (SMS stub) |
 | 06 | [Checkout](specs/06-checkout.md) | Delivery or pickup, "Print as shown" approval, idempotent order creation | Built |
 | 07 | [Mobile Money payments](specs/07-mobile-money-payments.md) | Provider adapter, signed webhook, duplicate and mismatch handling | Built (sandbox provider) |
-| 08 | [Order tracking](specs/08-order-tracking.md) | Private link and account view, single status, timeline | Built |
+| 08 | [Order tracking](specs/08-order-tracking.md) | Private link and phone-verified lookup, status and timeline | Built |
 | 09 | [Conditional proof](specs/09-conditional-proof.md) | Proof only when needed; 48 h overdue; waive | Built |
 | 17 | [Group quotes](specs/17-group-quotes.md) | Quote request form and operator follow-up | Built |
+| 21 | [Optional customer account and dashboard](specs/21-customer-account-and-dashboard.md) | Explicit opt-in, order filters and profile | Built |
 
 ## Operator console
 | # | Spec | Summary | Status |

@@ -1,3 +1,5 @@
+import { and, eq } from "drizzle-orm";
+import { db, t } from "@/db";
 import { notFound } from "next/navigation";
 import { getOrderForViewer } from "@/lib/data";
 import { getCustomerSession } from "@/lib/session";
@@ -11,14 +13,14 @@ export const metadata = { title: "Payment" };
 export default async function PayPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
   const { t: token } = await searchParams;
-  const o = await getOrderForViewer(id, token ?? null, (await getCustomerSession())?.cid ?? null);
+  const session = await getCustomerSession();
+  const o = await getOrderForViewer(id, token ?? null, session?.cid ?? null);
   if (!o) notFound();
+  const [profile] = session ? await db.select({ accountCreatedAt: t.customers.accountCreatedAt })
+    .from(t.customers).where(and(eq(t.customers.id, session.cid), eq(t.customers.phone, session.phone))).limit(1) : [];
   return (
-    <div className="container-x max-w-lg py-12">
-      <p className="mb-6 text-center text-sm text-slate">Order {orderNo(o.number)}</p>
-      <div className="card p-8">
-        <PayStatus orderId={o.id} token={o.accessToken} phone={displayPhone(o.phone)} amount={rwf(o.total)} testMode={isSandbox()} />
-      </div>
+    <div className="customer-flow max-w-[714px]">
+      <PayStatus orderId={o.id} orderNumber={orderNo(o.number)} token={o.accessToken} phone={displayPhone(o.phone)} amount={rwf(o.total)} testMode={isSandbox()} hasAccount={!!profile?.accountCreatedAt} />
     </div>
   );
 }

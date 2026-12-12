@@ -12,7 +12,7 @@ import { BRAND } from "@/lib/config";
 import { ProofPanel } from "./ProofPanel";
 
 export const metadata = { title: "Order" };
-const STEPS = ["Paid", "Confirmed", "Printing & QC", "On its way", "Delivered"];
+
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
@@ -24,35 +24,63 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const events = await db.select().from(t.orderEvents).where(and(eq(t.orderEvents.orderId, o.id), eq(t.orderEvents.visibleToCustomer, true))).orderBy(asc(t.orderEvents.createdAt));
   const proof = (await db.select().from(t.proofs).where(and(eq(t.proofs.orderId, o.id), eq(t.proofs.status, "PENDING"))).orderBy(desc(t.proofs.version)))[0];
   const cs = customerStatus(o);
-  const tone = { neutral: "badge-neutral", info: "badge-info", warn: "badge-warn", success: "badge-success", danger: "badge-danger" }[cs.tone];
+  const pickup = o.fulfillment === "PICKUP";
+  const label = o.status === "IN_PRODUCTION" ? "Printing has started" : o.status === "COMPLETED" && pickup ? "Collected" : cs.label;
+  const steps = [
+    ["Order paid", "Payment confirmed"],
+    ["Printing", "Your order is being printed"],
+    ["Quality check", "We’ll check your print and product"],
+    pickup ? ["Pickup", "We’ll text you when your order is ready"] : ["Kigali delivery", "We’ll send an SMS when it’s on the way"],
+  ];
+  const currentStep = o.status === "IN_PRODUCTION" ? 1 : o.status === "QC" ? 2 : cs.step >= 3 ? 3 : 0;
+  const statusCopy = o.status === "PENDING_PAYMENT" ? "Complete your payment to confirm this order."
+    : o.status === "CANCELLED" ? "Contact support if you have a question about this order."
+    : o.status === "COMPLETED" ? "Your order is complete."
+    : o.status === "READY_FOR_PICKUP" ? "Your order is ready to collect."
+    : o.status === "OUT_FOR_DELIVERY" ? "Your order is on its way."
+    : o.proofStatus === "REQUESTED" ? "Review the proof below so we can continue with your order."
+    : "We’ll text you when your order is ready to go.";
 
   return (
-    <div className="container-x max-w-3xl space-y-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate">Order {orderNo(o.number)} · placed {dateTime(o.createdAt)}</p>
-          <h1 className="mt-1 text-2xl font-bold">{cs.label}</h1>
+    <div className="customer-flow space-y-5">
+      <header className="space-y-2">
+        <h1 className="h-display">Track your order</h1>
+        <p className="text-slate">Order {orderNo(o.number)}</p>
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-deep px-4 py-5 text-white sm:px-6">
+        <div className="space-y-2">
+          <h2 className="text-[26px] font-bold leading-tight sm:text-[36px]">{label}</h2>
+          <p className="text-[15px] text-on-deep">{statusCopy}</p>
         </div>
-        <span className={tone}>{cs.label}</span>
+        {o.status === "PENDING_PAYMENT"
+          ? <Link href={`/pay/${o.id}?t=${token}`} className="btn bg-white text-deep hover:bg-on-deep">Pay {rwf(o.total)}</Link>
+          : <Icon name="inventory_2" size={40} className="hidden text-on-deep sm:inline-block" />}
       </div>
 
-      {o.status === "PENDING_PAYMENT" && (
-        <div className="card flex items-center justify-between gap-3 p-4">
-          <p className="text-sm">This order hasn’t been paid yet.</p>
-          <Link href={`/pay/${o.id}?t=${token}`} className="btn-primary">Pay {rwf(o.total)}</Link>
-        </div>
-      )}
-
-      {cs.step >= 0 && o.status !== "PENDING_PAYMENT" && (
-        <ol className="grid grid-cols-5 gap-1" aria-label="Progress">
-          {STEPS.map((s, i) => (
-            <li key={s} className="text-center">
-              <div className={`h-1.5 rounded-full ${i <= cs.step ? "bg-primary" : "bg-line"}`} />
-              <p className={`mt-1.5 text-[11px] sm:text-xs ${i <= cs.step ? "font-semibold text-ink" : "text-slate"}`}>{s}</p>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(310px,34.5%)]">
+        {o.status !== "PENDING_PAYMENT" && o.status !== "CANCELLED" && (
+          <section className="card p-5">
+            <h2 className="mb-4 text-[22px] font-semibold">Order timeline</h2>
+            <ol className="space-y-4" aria-label="Order progress">
+              {steps.map(([title, detail], index) => {
+                const done = index === 0 || index < currentStep || o.status === "COMPLETED";
+                const current = index === currentStep && !done;
+                return <li key={title} aria-current={current ? "step" : undefined} className="flex items-start gap-3">
+                  <span aria-hidden="true" className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full ${done ? "bg-success-container text-success" : current ? "bg-primary-button text-white" : "bg-ivory"}`}>
+                    {done ? <Icon name="check" size={16} /> : current ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                  </span>
+                  <div><p className={`font-semibold ${current ? "text-primary" : ""}`}>{title}</p><p className="text-sm text-slate">{detail}</p></div>
+                </li>;
+              })}
+            </ol>
+          </section>
+        )}
+        <aside className="card h-fit p-5">
+          <h2 className="text-xl font-semibold">Need help with this order?</h2>
+          <p className="mt-2 text-[15px] text-slate">Include order {orderNo(o.number)} when you contact support.</p>
+          <a href={`https://wa.me/${BRAND.supportWhatsApp}?text=${encodeURIComponent(`Hi HangaPrint, about order ${orderNo(o.number)}`)}`} className="btn-ghost mt-3">Contact support</a>
+        </aside>
+      </div>
 
       {proof && o.proofStatus === "REQUESTED" && (
         <ProofPanel orderId={o.id} token={token} proof={{ id: proof.id, version: proof.version, note: proof.note, src: `/api/media/proof/${proof.id}?t=${token}` }} />
@@ -82,16 +110,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </dl>
       </section>
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6">
         <section className="card p-4 text-sm">
           <h2 className="mb-2 font-semibold">{o.fulfillment === "DELIVERY" ? "Delivery to" : "Pickup"}</h2>
           <p>{o.customerName} · {displayPhone(o.phone)}</p>
           {o.fulfillment === "DELIVERY" ? <p className="text-slate">{o.addressLine}, {o.district}{o.addressNotes ? ` — ${o.addressNotes}` : ""}</p> : <p className="text-slate">We’ll text you when it’s ready to collect.</p>}
-        </section>
-        <section className="card p-4 text-sm">
-          <h2 className="mb-2 font-semibold">Need help?</h2>
-          <p className="text-slate">Something wrong with your order? Message us with your order number and we’ll make it right.</p>
-          <a href={`https://wa.me/${BRAND.supportWhatsApp}?text=${encodeURIComponent(`Hi HangaPrint, about order ${orderNo(o.number)}`)}`} className="btn-ghost btn-sm mt-3"><Icon name="chat" size={16} /> WhatsApp support</a>
         </section>
       </div>
 
@@ -100,7 +123,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <ol className="space-y-3 border-l-2 border-line pl-5">
           {events.slice().reverse().map((e) => (
             <li key={e.id} className="relative">
-              <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-primary" />
+              <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-primary-button" />
               <p className="text-sm font-medium">{e.message}</p>
               <p className="text-xs text-slate">{dateTime(e.createdAt)}</p>
             </li>

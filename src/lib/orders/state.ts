@@ -25,7 +25,7 @@ export type Action =
   | "assign_partner" | "request_proof" | "waive_proof" | "start_production" | "send_to_qc"
   | "qc_pass" | "qc_fail" | "complete" | "cancel" | "refund";
 
-export const proofOpen = (o: OrderLike) => o.proofStatus === "REQUESTED" || o.proofStatus === "CHANGES_REQUESTED";
+export const proofOpen = (o: Pick<OrderLike, "proofStatus">) => o.proofStatus === "REQUESTED" || o.proofStatus === "CHANGES_REQUESTED";
 
 /** Returns null if allowed, otherwise a human-readable reason. */
 export function canDo(o: OrderLike, action: Action): string | null {
@@ -62,7 +62,7 @@ export function nextAfterQcPass(o: OrderLike): OrderStatus {
 }
 
 /** Customer-facing status (one simple line). Internal states are folded together. */
-export function customerStatus(o: OrderLike): { label: string; tone: "neutral" | "info" | "warn" | "success" | "danger"; step: number } {
+export function customerStatus(o: Pick<OrderLike, "status" | "proofStatus">): { label: string; tone: "neutral" | "info" | "warn" | "success" | "danger"; step: number } {
   if (o.status === "CANCELLED") return { label: "Cancelled", tone: "danger", step: -1 };
   if (o.status === "PENDING_PAYMENT") return { label: "Awaiting payment", tone: "warn", step: 0 };
   if (proofOpen(o)) return { label: "Action needed: approve your proof", tone: "warn", step: 1 };

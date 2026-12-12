@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db, t } from "@/db";
 import { canDo, proofOpen } from "@/lib/orders/state";
-import { isOverdue } from "@/lib/orders/queues";
+import { isOverdue, queueOf } from "@/lib/orders/queues";
 import { dateTime, orderNo, rwf } from "@/lib/format";
 import { displayPhone } from "@/lib/phone";
 import { APP_URL } from "@/lib/config";
@@ -31,12 +31,17 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
   const overdue = isOverdue(o);
   const file = (key: string, name: string) => `/api/admin/file?key=${encodeURIComponent(key)}&name=${encodeURIComponent(name)}`;
   const n = orderNo(o.number);
+  const readyToRoute = queueOf(o) === "route";
+  const jobDescription = items.map((item) => `${item.quantity} × ${item.productName} · ${item.colorName}${item.size ? `, size ${item.size}` : ""}`).join(" / ");
+  const dueInput = o.partnerDueAt
+    ? new Date(o.partnerDueAt.getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16)
+    : "";
 
   const jobSheet = [
     `HangaPrint job ${n}`,
     ...items.map((i) => {
       const d = designs.find((x) => x.id === i.designId);
-      const sides = d?.sides.filter((s) => s.hasArtwork).map((s) => s.side).join(" + ") ?? "";
+      const sides = d?.sides.filter((s) => s.hasArtwork).map(s => s.sheet ? `${s.side} incl. sleeves (${s.sheet.widthCm.toFixed(1)} × ${s.sheet.heightCm.toFixed(1)} cm sheet)` : s.side).join(" + ") ?? "";
       return `• ${i.quantity} × ${i.productName} — ${i.colorName}${i.size ? `, size ${i.size}` : ""} — print: ${sides}`;
     }),
     o.partnerDueAt ? `Due: ${dateTime(o.partnerDueAt)}` : "",
@@ -44,74 +49,119 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
     "Print files attached. Please send a photo when done.",
   ].filter(Boolean).join("\n");
 
+  const assignmentForm = (
+    <ActionForm action={bind(A.assignAction)} submit="Save routing">
+      <label className="label" htmlFor="job-partner">Workshop</label>
+      <select id="job-partner" name="partnerId" className="input" required defaultValue={o.partnerId ?? ""}>
+        <option value="" disabled>Choose partner…</option>
+        {partners.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} — {p.capabilities.join(", ")}</option>)}
+      </select>
+      <div><label className="label" htmlFor="job-cost">Agreed partner cost in RWF (optional)</label><input id="job-cost" name="cost" className="input" inputMode="numeric" defaultValue={o.partnerCost ?? ""} /></div>
+      <div><label htmlFor="job-due" className="label">Due date and time (Kigali)</label><input id="job-due" name="due" type="datetime-local" className="input" defaultValue={dueInput} /></div>
+    </ActionForm>
+  );
+  const printFiles = (
+    <section className="card divide-y divide-line">
+      <h2 className="p-5 pb-3 text-[24px] font-semibold">Print files</h2>
+      {items.map((i) => {
+        const d = designs.find((x) => x.id === i.designId);
+        return (
+          <div key={i.id} className="flex flex-wrap gap-4 p-5">
+            <div className="flex gap-2">
+              {d?.sides.filter((s) => s.hasArtwork).map((s) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={s.side} src={`/api/media/design/${d.id}?side=${s.side}`} alt={`${s.side} mockup`} className="h-28 w-28 rounded-xl border border-line bg-ivory object-cover" />
+              ))}
+            </div>
+            <div className="min-w-48 flex-1 text-sm">
+              <p className="font-semibold">{i.quantity} × {i.productName}</p>
+              <p className="text-slate">{i.colorName}{i.size ? ` · size ${i.size}` : ""}</p>
+              <p className="text-slate">{i.priceBreakdown.map((p) => `${p.label} ${rwf(p.amount)}`).join(" + ")} = {rwf(i.unitPrice)} each</p>
+              {d?.checks.minDpi != null && <p className={d.checks.lowResolution ? "text-warning" : "text-slate"}>Lowest image resolution: {d.checks.minDpi} DPI</p>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {d?.sides.filter((s) => s.printFile).map((s) => (
+                  <a key={s.side} href={file(s.printFile!, `${n}-${i.productName}-${s.side}.png`)} className="btn-ghost btn-sm"><Icon name="download" size={16} /> Print file ({s.side})</a>
+                ))}
+                {d?.uploads.map((u, k) => <a key={u} href={file(u, `${n}-original-${k + 1}.${u.split(".").pop()}`)} className="btn-ghost btn-sm"><Icon name="image" size={16} /> Original {k + 1}</a>)}
+              </div>
+            </div>
+            <p className="tabular font-semibold">{rwf(i.lineTotal)}</p>
+          </div>
+        );
+      })}
+    </section>
+  );
+  const reviewItem = items[0];
+  const reviewDesign = designs.find((design) => design.id === reviewItem?.designId);
+  const jobReference = (
+    <section className="card space-y-3 p-5">
+      <h2 className="text-[23px] font-semibold">{readyToRoute ? "Order requirements" : `Job ${n}`}</h2>
+      {reviewDesign && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={`/api/media/design/${reviewDesign.id}`} alt="Customer print mockup" className="h-[210px] w-full rounded-xl bg-stock object-contain" />
+      )}
+      {items.map((item) => <div key={item.id}>
+        <p className="text-lg font-semibold">{item.quantity} × {item.productName}</p>
+        <p className="text-sm text-slate">{item.colorName}{item.size && ` · ${item.size}`} · {item.priceBreakdown.map((line) => line.label).join(" · ")}</p>
+      </div>)}
+      {partner && <p className="text-sm font-medium">{partner.name}</p>}
+      {readyToRoute && <p className="text-sm text-slate">After assignment, the order moves to Ready to print.</p>}
+    </section>
+  );
+
   return (
     <>
-      <Link href="/admin/orders" className="text-sm text-slate hover:text-ink">← Orders</Link>
-      <PageTitle title={n} sub={`Placed ${dateTime(o.createdAt)} · ${o.customerName}`}>
-        <div className="flex flex-wrap gap-2"><StatusBadge status={o.status} /><ProofBadge status={o.proofStatus} />{o.flags.map((f) => <span key={f} className="badge-warn">{FLAG_LABEL[f] ?? f}</span>)}</div>
+      <Link href="/admin/orders" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+        <Icon name="arrow_back" size={17} /> Production queue
+      </Link>
+      <PageTitle title={o.status === "QC" ? "Quality check" : readyToRoute ? "Assign a print partner" : `Job ${n}`} sub={o.status === "QC" ? "Inspect the finished prints before the order leaves HangaPrint." : readyToRoute ? `Job ${n} · ${jobDescription}` : jobDescription || `Placed ${dateTime(o.createdAt)}`}>
+        <div className="flex flex-wrap gap-2">{overdue && o.status === "IN_PRODUCTION" ? <span className="badge-danger">Overdue</span> : <StatusBadge status={o.status} />}<ProofBadge status={o.proofStatus} />{o.flags.map((f) => <span key={f} className="badge-warn">{FLAG_LABEL[f] ?? f}</span>)}</div>
       </PageTitle>
-      {overdue && <p className="mb-4 rounded-xl bg-warning-container p-3 text-sm text-warning"><Icon name="schedule" size={16} /> {overdue}</p>}
+      {(overdue || can("send_to_qc")) && <section className={`mb-5 flex flex-wrap items-center justify-between gap-4 rounded-[10px] px-5 py-4 ${overdue ? "bg-warning-container text-warning" : "bg-primary-container text-primary-on"}`}>
+        <div>
+          <h2 className="text-lg font-semibold">{overdue && o.status === "IN_PRODUCTION" ? "Confirm the workshop’s handoff time" : overdue || "Ready for the next handoff"}</h2>
+          {can("send_to_qc") && <p className="text-sm">{overdue ? `The job was due ${dateTime(o.partnerDueAt)}. ` : ""}Send it to quality check when the prints arrive.</p>}
+        </div>
+        {can("send_to_qc") && <ActionForm action={bind(A.qcAction)} submit="Partner finished → Quality check" />}
+      </section>}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,35.5%)]">
         <div className="space-y-6">
-          {/* NEXT STEP */}
-          <section className="card p-5">
-            <h2 className="mb-1 font-semibold">Next step</h2>
-            <NextStep o={o} partnerName={partner?.name} />
-            <div className="mt-4 flex flex-wrap gap-3">
-              {o.status === "PAID" && o.flags.includes("LOW_RESOLUTION") && !proofOpen(o) && (
-                <ActionForm action={bind(A.reviewedAction)} submit="Artwork OK — no proof needed" variant="btn-ghost" />
-              )}
-              {can("start_production") && <ActionForm action={bind(A.startAction)} submit="Start production" />}
-              {can("send_to_qc") && <ActionForm action={bind(A.qcAction)} submit="Partner finished → Quality check" />}
-              {(o.status === "QC") && (
-                <ActionForm action={bind(A.qcResultAction)} submit="Save QC result" className="w-full max-w-md">
-                  <div className="flex gap-4 text-sm">
-                    <label className="flex items-center gap-2"><input type="radio" name="result" value="pass" defaultChecked className="accent-primary" /> Pass — release</label>
-                    <label className="flex items-center gap-2"><input type="radio" name="result" value="fail" className="accent-primary" /> Fail — reprint</label>
-                  </div>
-                  <textarea name="notes" className="input min-h-20" placeholder="Checks: placement, colours, print quality, quantity, sizes… (required if failed)" />
-                  <div><label className="label">Photo <span className="font-normal text-slate">(recommended)</span></label><input type="file" name="photo" accept="image/*" className="text-sm" /></div>
-                </ActionForm>
-              )}
-              {can("complete") && (
-                <ActionForm action={bind(A.completeAction)} submit={o.fulfillment === "PICKUP" ? "Mark collected" : "Mark delivered"} className="w-full max-w-md">
-                  <input name="note" className="input" placeholder="Received by / notes (optional)" />
-                </ActionForm>
-              )}
-            </div>
-          </section>
+          {readyToRoute && <section id="assign-workshop" className="card space-y-4 p-5">
+            <h2 className="text-[24px] font-semibold">Choose a workshop</h2>
+            {partners.some((workshop) => workshop.active) ? assignmentForm : <p className="text-sm text-slate">Add an active workshop from <Link href="/admin/partners" className="font-semibold text-primary">Print partners</Link> before assigning this job.</p>}
+          </section>}
+          {o.status !== "IN_PRODUCTION" && !readyToRoute && (
+            <section className="card p-5">
+              <h2 className="mb-1 text-[24px] font-semibold">{o.status === "QC" ? "Record inspection result" : "Next step"}</h2>
+              <NextStep o={o} partnerName={partner?.name} />
+              <div className="mt-4 flex flex-wrap gap-3">
+                {o.status === "PAID" && o.flags.includes("LOW_RESOLUTION") && !proofOpen(o) && (
+                  <ActionForm action={bind(A.reviewedAction)} submit="Artwork OK — no proof needed" variant="btn-ghost" />
+                )}
+                {can("start_production") && <ActionForm action={bind(A.startAction)} submit="Start production" />}
 
-          {/* ITEMS */}
-          <section className="card divide-y divide-line">
-            <h2 className="p-5 pb-3 font-semibold">Items & print files</h2>
-            {items.map((i) => {
-              const d = designs.find((x) => x.id === i.designId);
-              return (
-                <div key={i.id} className="flex flex-wrap gap-4 p-5">
-                  <div className="flex gap-2">
-                    {d?.sides.filter((s) => s.hasArtwork).map((s) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={s.side} src={`/api/media/design/${d.id}?side=${s.side}`} alt={`${s.side} mockup`} className="h-28 w-28 rounded-xl border border-line bg-ivory object-cover" />
-                    ))}
-                  </div>
-                  <div className="min-w-48 flex-1 text-sm">
-                    <p className="font-semibold">{i.quantity} × {i.productName}</p>
-                    <p className="text-slate">{i.colorName}{i.size ? ` · size ${i.size}` : ""}</p>
-                    <p className="text-slate">{i.priceBreakdown.map((p) => `${p.label} ${rwf(p.amount)}`).join(" + ")} = {rwf(i.unitPrice)} each</p>
-                    {d?.checks.minDpi != null && <p className={d.checks.lowResolution ? "text-warning" : "text-slate"}>Lowest image resolution: {d.checks.minDpi} DPI</p>}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {d?.sides.filter((s) => s.printFile).map((s) => (
-                        <a key={s.side} href={file(s.printFile!, `${n}-${i.productName}-${s.side}.png`)} className="btn-ghost btn-sm"><Icon name="download" size={16} /> Print file ({s.side})</a>
-                      ))}
-                      {d?.uploads.map((u, k) => <a key={u} href={file(u, `${n}-original-${k + 1}.${u.split(".").pop()}`)} className="btn-ghost btn-sm"><Icon name="image" size={16} /> Original {k + 1}</a>)}
+                {(o.status === "QC") && (
+                  <ActionForm action={bind(A.qcResultAction)} submit="Save QC result" className="w-full">
+                    <p className="rounded-xl bg-warning-container p-3 text-sm font-medium text-warning">A failed check sends the job back to production. Add the reason below.</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="flex items-center gap-2 rounded-xl bg-success-container p-3 text-sm"><input type="radio" name="result" value="pass" defaultChecked className="accent-primary" /> Pass — release</label>
+                      <label className="flex items-center gap-2 rounded-xl bg-danger-container p-3 text-sm"><input type="radio" name="result" value="fail" className="accent-primary" /> Fail — reprint</label>
                     </div>
-                  </div>
-                  <p className="tabular font-semibold">{rwf(i.lineTotal)}</p>
-                </div>
-              );
-            })}
-          </section>
+                    <textarea aria-label="Inspection notes" name="notes" className="input min-h-20" placeholder="Checks: placement, colours, print quality, quantity, sizes… (required if failed)" />
+                    <div><label htmlFor="qc-photo" className="label">Photo <span className="font-normal text-slate">(recommended)</span></label><input id="qc-photo" type="file" name="photo" accept="image/*" className="text-sm" /></div>
+                  </ActionForm>
+                )}
+                {can("complete") && (
+                  <ActionForm action={bind(A.completeAction)} submit={o.fulfillment === "PICKUP" ? "Mark collected" : "Mark delivered"} className="w-full max-w-md">
+                    <input name="note" className="input" placeholder="Received by / notes (optional)" />
+                  </ActionForm>
+                )}
+              </div>
+            </section>
+
+          )}
+          {printFiles}
 
           {/* PROOFS */}
           <section className="card p-5">
@@ -169,14 +219,14 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
 
           {/* TIMELINE */}
           <section className="card p-5">
-            <h2 className="mb-3 font-semibold">Timeline</h2>
+            <h2 className="mb-3 text-[23px] font-semibold">Job activity</h2>
             <ActionForm action={bind(A.noteAction)} submit="Add note" variant="btn-ghost btn-sm" className="mb-4">
               <input name="note" className="input" placeholder="Internal note (not shown to customer)" required />
             </ActionForm>
             <ol className="space-y-3 border-l-2 border-line pl-5 text-sm">
               {events.map((e) => (
                 <li key={e.id} className="relative">
-                  <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white ${e.visibleToCustomer ? "bg-primary" : "bg-outline"}`} />
+                  <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white ${e.visibleToCustomer ? "bg-primary-button" : "bg-outline"}`} />
                   <p>{e.message}</p>
                   <p className="text-xs text-slate">{dateTime(e.createdAt)} · {e.actor}{e.visibleToCustomer ? " · visible to customer" : ""}</p>
                 </li>
@@ -186,8 +236,9 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
         </div>
 
         {/* SIDEBAR */}
-        <div className="space-y-6">
-          <section className="card space-y-1 p-5 text-sm">
+        <div className="flex min-w-0 flex-col gap-5">
+          {(readyToRoute || o.status === "QC") && jobReference}
+          <section className="card order-2 space-y-1 p-5 text-sm">
             <h2 className="mb-2 font-semibold">Customer</h2>
             <p className="font-medium">{o.customerName}</p>
             <p><a href={`tel:${o.phone}`} className="text-primary">{displayPhone(o.phone)}</a> · <a href={`https://wa.me/${o.phone.replace("+", "")}`} target="_blank" className="text-primary">WhatsApp</a></p>
@@ -196,13 +247,16 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
             <p className="pt-2"><CopyButton text={`${APP_URL}/orders/${o.id}?t=${o.accessToken}`} label="Copy tracking link" /></p>
           </section>
 
-          <section className="card p-5 text-sm">
-            <h2 className="mb-2 font-semibold">Production partner <span className="text-xs font-normal text-slate">(internal)</span></h2>
+          {!readyToRoute && o.status !== "QC" && <section className="card p-5 text-sm" id="partner-assignment">
+            <h2 className="mb-2 text-[24px] font-semibold">{readyToRoute ? "Assign a print partner" : "Print partner"}</h2>
             {partner ? (
               <div className="mb-3 space-y-1">
                 <p className="font-medium">{partner.name}</p>
-                <p className="text-slate">{partner.contactName} {partner.phone && `· ${partner.phone}`}</p>
-                <p className="text-slate">Cost {o.partnerCost !== null ? rwf(o.partnerCost) : "—"} · due {o.partnerDueAt ? dateTime(o.partnerDueAt) : "—"}</p>
+                <p className="text-slate">{[...partner.capabilities, partner.location].filter(Boolean).join(" · ")}</p>
+                <dl className="mt-3 space-y-2 border-t border-line pt-3">
+                  <div className="flex justify-between gap-2"><dt>Agreed cost</dt><dd className="font-semibold">{o.partnerCost !== null ? rwf(o.partnerCost) : "—"}</dd></div>
+                  <div className="flex justify-between gap-2"><dt>Due in Kigali</dt><dd className={overdue ? "font-semibold text-danger" : "font-semibold"}>{dateTime(o.partnerDueAt)}</dd></div>
+                </dl>
                 {o.partnerCost !== null && <p className="text-slate">Product margin: <b className="text-ink">{rwf(o.subtotal - o.partnerCost)}</b> ({Math.round(((o.subtotal - o.partnerCost) / o.subtotal) * 100)}%)</p>}
                 <div className="flex flex-wrap gap-2 pt-2">
                   <CopyButton text={jobSheet} label="Copy job sheet" />
@@ -210,21 +264,14 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
                 </div>
               </div>
             ) : <p className="mb-3 text-slate">Not routed yet.</p>}
-            {can("assign_partner") && (
+            {can("assign_partner") && !readyToRoute && (
               <Collapsible label={partner ? "Re-route" : "Route to partner"} icon="alt_route" variant={partner ? "btn-ghost btn-sm" : "btn-primary"}>
-                <ActionForm action={bind(A.assignAction)} submit="Save routing">
-                  <select name="partnerId" className="input" required defaultValue={o.partnerId ?? ""}>
-                    <option value="" disabled>Choose partner…</option>
-                    {partners.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} — {p.capabilities.join(", ")}</option>)}
-                  </select>
-                  <input name="cost" className="input" inputMode="numeric" placeholder="Agreed partner cost (RWF, whole order)" defaultValue={o.partnerCost ?? ""} />
-                  <div><label className="label">Due date</label><input name="due" type="date" className="input" /></div>
-                </ActionForm>
+                {assignmentForm}
               </Collapsible>
             )}
-          </section>
+          </section>}
 
-          <section className="card p-5 text-sm">
+          <section className="card order-3 p-5 text-sm">
             <h2 className="mb-2 font-semibold">Payment</h2>
             <dl className="space-y-1">
               <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular">{rwf(o.subtotal)}</dd></div>

@@ -15,21 +15,26 @@ export function QuoteForm() {
     );
   }
   return (
-    <form action={action} className="card grid gap-4 p-5 sm:grid-cols-2">
-      <div><label className="label" htmlFor="name">Your name</label><input className="input" id="name" name="name" required autoComplete="name" /></div>
-      <div><label className="label" htmlFor="phone">Phone / WhatsApp</label><input className="input" id="phone" name="phone" required inputMode="tel" placeholder="078…" /></div>
-      <div className="sm:col-span-2"><label className="label" htmlFor="org">Organisation <span className="font-normal text-slate">(optional)</span></label><input className="input" id="org" name="organization" placeholder="Company, school, church, event…" /></div>
+    <form action={action} className="card space-y-4 p-5">
       <div>
         <label className="label" htmlFor="product">Product</label>
         <select className="input" id="product" name="product" required>
-          <option>T-shirts</option><option>Mugs</option><option>T-shirts and mugs</option><option>Something else</option>
+          <option value="T-shirts">Classic Cotton Tee</option><option value="Mugs">Ceramic Mug</option><option>T-shirts and mugs</option><option>Something else</option>
         </select>
       </div>
-      <div><label className="label" htmlFor="qty">Approximate quantity</label><input className="input" id="qty" name="quantity" type="number" min={10} required defaultValue={30} /></div>
-      <div className="sm:col-span-2"><label className="label" htmlFor="deadline">When do you need it?</label><input className="input" id="deadline" name="deadline" placeholder="e.g. before 20 January" /></div>
-      <div className="sm:col-span-2"><label className="label" htmlFor="notes">Details</label><textarea className="input min-h-28" id="notes" name="notes" placeholder="Colours, sizes mix, logo/artwork, front/back, delivery location…" /></div>
-      {(state as { error?: string } | null)?.error && <p role="alert" className="text-sm text-danger sm:col-span-2">{(state as { error: string }).error}</p>}
-      <button className="btn-primary py-3 sm:col-span-2" disabled={pending}>{pending ? "Sending…" : "Request a quote"}</button>
+      <div><label className="label" htmlFor="qty">Quantity</label><input className="input" id="qty" name="quantity" type="number" min={10} required defaultValue={25} /></div>
+      <div><label className="label" htmlFor="deadline">Needed by</label><input className="input" id="deadline" name="deadline" placeholder="e.g. 21 December" /></div>
+      <div><label className="label" htmlFor="name">Full name</label><input className="input" id="name" name="name" required autoComplete="name" /></div>
+      <div><label className="label" htmlFor="phone">Phone number</label><input className="input" id="phone" name="phone" required inputMode="tel" autoComplete="tel" placeholder="e.g. +250 78X XXX XXX" /></div>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-primary">Add organisation or order details</summary>
+        <div className="mt-3 space-y-3">
+          <div><label className="label" htmlFor="org">Organisation (optional)</label><input className="input" id="org" name="organization" /></div>
+          <div><label className="label" htmlFor="notes">Details (optional)</label><textarea className="input min-h-24" id="notes" name="notes" placeholder="Colours, sizes, artwork or delivery location" /></div>
+        </div>
+      </details>
+      {state && "error" in state && <p role="alert" className="text-sm text-danger">{state.error}</p>}
+      <button className="btn-primary w-full" disabled={pending}>{pending ? "Sending…" : "Request a quote"}</button>
     </form>
   );
 }

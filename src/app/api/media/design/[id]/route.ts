@@ -21,6 +21,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     design = rows.find((r) => safeEqual(r.token, token))?.d ?? null;
   }
   if (!design) return new NextResponse("Not found", { status: 404 });
+  const upload = url.searchParams.get("upload");
+  if (upload !== null) {
+    const cartId = await readCartId();
+    const owned = cartId && /^\d+$/.test(upload) && (await db.select({ id: t.cartItems.id }).from(t.cartItems)
+      .where(and(eq(t.cartItems.cartId, cartId), eq(t.cartItems.designId, design.id))).limit(1)).length > 0;
+    const original = owned ? design.uploads[Number(upload)] : undefined;
+    if (!original) return new NextResponse("Not found", { status: 404 });
+    const bytes = await getFile(original);
+    return new NextResponse(new Uint8Array(bytes), { headers: { "Content-Type": contentType(original), "Cache-Control": "private, no-store" } });
+  }
   const key = (side && design.sides.find((s) => s.side === side)?.preview) || design.preview;
   const buf = await getFile(key);
   return new NextResponse(new Uint8Array(buf), { headers: { "Content-Type": contentType(key), "Cache-Control": "private, max-age=3600" } });

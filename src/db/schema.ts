@@ -40,6 +40,7 @@ export const customers = pgTable("customers", {
   phone: text("phone").notNull().unique(), // E.164 +2507XXXXXXXX
   name: text("name").notNull().default(""),
   createdAt: createdAt(),
+  accountCreatedAt: timestamp("account_created_at", { withTimezone: true }),
 });
 
 export const otpCodes = pgTable("otp_codes", {
@@ -54,6 +55,7 @@ export const otpCodes = pgTable("otp_codes", {
 
 export type DesignSide = {
   side: "front" | "back";
+  sheet?: { widthCm: number; heightCm: number }; // full garment panel, including sleeves
   canvas: unknown; // fabric JSON
   printFile: string | null; // storage key of transparent print PNG
   preview: string | null; // storage key of mockup preview for this side

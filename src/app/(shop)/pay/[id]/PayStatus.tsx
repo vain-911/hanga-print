@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 
 type Status = { status: string; paymentStatus: string; lastAttempt: { status: string; reason: string | null; ref: string; provider: string } | null };
 
-export function PayStatus({ orderId, orderNumber, token, phone, amount, testMode, hasAccount }: { orderId: string; orderNumber: string; token: string; phone: string; amount: string; testMode: boolean; hasAccount: boolean }) {
+export function PayStatus({ orderId, orderNumber, token, phone, amount, testMode, signedIn }: { orderId: string; orderNumber: string; token: string; phone: string; amount: string; testMode: boolean; signedIn: boolean }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
@@ -65,15 +65,10 @@ export function PayStatus({ orderId, orderNumber, token, phone, amount, testMode
         {!status ? <p role="status" className="text-slate">{statusUnavailable ? "Payment status is temporarily unavailable. We’ll check again shortly." : "Checking payment…"}</p> :
           paid ? (
             <>
-              <p className="flex items-start gap-2"><Icon name="check_circle" className="text-success" /> Your order is confirmed. We’ve sent a tracking link by SMS to {phone}.</p>
+              <p className="flex items-start gap-2"><Icon name="check_circle" className="text-success" /> Your order is confirmed.</p>
               <Link href={orderUrl} className="btn-primary w-full">Track my order</Link>
-              {hasAccount
-                ? <Link href="/account" className="btn-ghost w-full">Go to my account</Link>
-                : <section className="space-y-2 border-t border-line pt-4" aria-labelledby="account-invite-title">
-                    <h2 id="account-invite-title" className="font-semibold">Create an account</h2>
-                    <p className="text-sm text-slate">Save your profile and see orders linked to your mobile number whenever you sign in. You can keep tracking this order without an account.</p>
-                    <Link href="/account?setup=1" className="btn-ghost">Set up account</Link>
-                  </section>}
+              {signedIn ? <Link href="/account" className="btn-ghost w-full">Go to my account</Link>
+                : <p className="text-sm text-slate">Open tracking and save the private link to check your order later.</p>}
             </>
           ) : closed ? (
             <Link href={orderUrl} className="btn-primary w-full">View order status</Link>

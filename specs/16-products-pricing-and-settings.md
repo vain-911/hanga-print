@@ -19,6 +19,8 @@ Changes apply to new carts and to existing carts on their next load. **Placed or
 
 Not editable in the console: colours, sizes, print-area geometry, mockup images, slug. These change through a database migration or seed until a real need appears.
 
+Future operator setup for shapes, colours and print surfaces is tracked in [Reusable 3D product templates](22-reusable-product-templates.md).
+
 ## Settings
 | Key | Meaning | Rule |
 |---|---|---|

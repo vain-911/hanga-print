@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { saveProfile, type ProfileResult } from "./actions";
 
-export function ProfileForm({ name, creating = false }: { name: string; creating?: boolean }) {
-  const [state, submit, pending] = useActionState(saveProfile.bind(null, creating), null as ProfileResult);
+export function ProfileForm({ name }: { name: string }) {
+  const [state, submit, pending] = useActionState(saveProfile, null as ProfileResult);
   return (
     <form action={submit} className="space-y-3">
       <div>
@@ -13,8 +13,8 @@ export function ProfileForm({ name, creating = false }: { name: string; creating
       </div>
       {state && "error" in state && <p className="text-sm text-danger" role="alert">{state.error}</p>}
       {state && "saved" in state && <p className="text-sm text-success" role="status">Profile saved.</p>}
-      <button type="submit" className={creating ? "btn-primary w-full" : "btn-ghost"} disabled={pending}>
-        {pending ? "Saving…" : creating ? "Create account" : "Save name"}
+      <button type="submit" className="btn-ghost" disabled={pending}>
+        {pending ? "Saving…" : "Save name"}
       </button>
     </form>
   );

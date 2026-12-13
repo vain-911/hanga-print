@@ -1,6 +1,6 @@
 # Hanga Print development roadmap
 
-Working scope is the [Web MVP](MVP_SCOPE.md) and its [20 feature specifications](../specs.md). Keep the Next.js storefront and operator console, Supabase Postgres/Auth/Storage, and Fabric studio. GitHub and Supabase are already provisioned based on the project owner's update. Confirm the checkout and hosted configuration as part of the baseline.
+Working scope is the [Web MVP](MVP_SCOPE.md) and its [feature specifications](../specs.md). Keep the Next.js storefront and operator console, Supabase Postgres/Auth/Storage, and Fabric.js/Three.js studio. GitHub and Supabase are already provisioned based on the project owner's update. Confirm the checkout and hosted configuration as part of the baseline.
 
 ## Milestones
 
@@ -18,9 +18,13 @@ Milestones 1 and 2 can overlap after the baseline. Provider onboarding and partn
 
 | Task | Status | Evidence and remaining work |
 | --- | --- | --- |
-| HP-01 | Local checks pass | The locked install, lint, typecheck, Vitest and production build run on Node 26.14.0. This workspace is a ZIP export and has no Git remote. Matching the live GitHub branch and running the hosted workflow require the repository URL and access. |
+| HP-01 | Local checks pass | The locked install, lint, typecheck, Vitest and production build run on Node 26.14.0. This workspace is a ZIP export and has no Git remote. At that baseline, the live GitHub branch and hosted workflow had yet to be checked. |
 | HP-02 | Hosted verification complete for the existing schema | `hanga-print` is healthy. All 18 public tables have RLS, the client roles have zero table grants, the file bucket is private, and two catalog products are active. The local SQL matches hosted migration `20261211114248`. There are zero hosted Auth users and zero operator allowlist entries. Hosted operator sign-in, deployed app credentials and the disposable test migration remain open. |
 | HP-03 | Browser flow passes locally | One RWF 14,500 test order, `HH-0001`, went from the tee studio through phone verification, simulator approval, operator print-file download, partner assignment, production, QC and delivery. The operator and customer views both showed completion. The smoke test uses an isolated database and local files and removes its fixture when done. [Browser test](../scripts/sandbox-order.mjs), [CI workflow](../.github/workflows/ci.yml) |
+
+## Source audit · 13 December 2026
+
+GitHub `main` at `aa35c1b` includes the mobile operator console. The studio now supports full-panel tee artwork, mug placement and local draft recovery. The current checkout serializes cart consumption. The sandbox exercises customer enrollment and password recovery. The hosted SMS adapter is implemented. Hosted migration status and delivery to a phone require separate verification. The open acceptance cases under HP-05, HP-06 and HP-07 are recorded in [payments](../specs/07-mobile-money-payments.md), [refunds](../specs/14-cancellation-and-refunds.md) and [proofs](../specs/09-conditional-proof.md).
 
 ## Task backlog
 
@@ -44,6 +48,10 @@ Milestones 1 and 2 can overlap after the baseline. Provider onboarding and partn
 | HP-16 | P0 | HP-06, HP-08, HP-10, HP-12, HP-13, HP-14, HP-15 | Run the hosted pilot rehearsal. Test a two-sided tee and mug, narrow mobile studio, payment failure/recovery, proof revision, QC reprint, pickup, delivery and refund. Verify private access and record the evidence and any remaining release blockers. |
 | HP-17 | P0 | HP-16 | Verify monitoring, backup and restore, rollback, provider reconciliation and the operator handoff. Approve a controlled pilot, then use its results to decide whether to open public ordering. |
 
+## Future operator work
+
+- **HP-18 · Reusable 3D product templates.** Start with adding a colour variant of the Classic Tee from the admin Products screen. See the [workflow and acceptance criteria](../specs/22-reusable-product-templates.md).
+
 ## Decisions and pilot measures
 
 | Owner | Input needed | Needed by |
@@ -55,4 +63,4 @@ Milestones 1 and 2 can overlap after the baseline. Provider onboarding and partn
 
 During the pilot, capture studio-to-paid conversion, average order value, on-time completion, QC failures and reprints, and per-order contribution. Start with existing order data and a simple operating record for missing cost and delivery data. Keep the two-product Kigali scope, operator-managed partner routing and manual group quotes. Partner accounts, marketplace features, split allocation, payouts and automatic refunds remain later work.
 
-With the local baseline in place, HP-04 is the first order-integrity task. GitHub connection and hosted operator onboarding remain external dependencies. See the [starter review](STARTER_REVIEW.md) for the priority findings.
+The checkout now locks the cart and request key (HP-04). The [checkout spec](../specs/06-checkout.md) records retry behaviour. Hosted provider, operator and physical print rehearsals remain separate pilot gates. See the [starter review](STARTER_REVIEW.md) for the priority findings.

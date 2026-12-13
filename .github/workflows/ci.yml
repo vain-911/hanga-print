@@ -1,11 +1,32 @@
 name: Hanga Print checks
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
 jobs:
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.14.0'
+      - if: github.event_name == 'pull_request'
+        env:
+          SPEC_BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: git diff --name-only --no-renames -z "$SPEC_BASE"...HEAD | npm run check:specs -- --pr
+      - if: github.event_name == 'push'
+        run: npm run check:specs
+
   baseline:
     runs-on: ubuntu-latest
     timeout-minutes: 15

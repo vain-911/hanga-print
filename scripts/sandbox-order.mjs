@@ -6,11 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomBytes } from "node:crypto";
+import { checkStudioFlow } from "./check-studio-flow.mjs";
 import { chromium } from "playwright-core";
 
 const host = "127.0.0.1";
+const browserHost = "hangaprint.test";
 const port = process.env.E2E_PORT || "3217";
-const base = `http://${host}:${port}`;
+const base = `http://${browserHost}:${port}`;
+const operatorBase = `http://${host}:${port}`;
 const directory = await mkdtemp(join(tmpdir(), "hangaprint-e2e-"));
 const env = {
   ...process.env,
@@ -67,6 +70,22 @@ async function verifyPhone(page, phone) {
   await page.getByRole("button", { name: "Verify", exact: true }).click();
 }
 
+async function verifyOtpIsSingleUse() {
+  const post = (action, payload) => fetch(`${operatorBase}/api/otp/${action}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const phone = "0780000101";
+  const sent = await post("send", { phone, purpose: "enroll" });
+  assert.equal(sent.status, 200);
+  const { devCode: code } = await sent.json();
+  assert.ok(code);
+  const attempts = await Promise.all([
+    post("verify", { phone, code, purpose: "enroll" }),
+    post("verify", { phone, code, purpose: "enroll" }),
+  ]);
+  assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 400], "AUTH-OTP: A concurrent request cannot reuse a consumed code");
+}
+
 async function placeOrder(customer) {
   await customer.goto(base);
   const welcome = customer.getByRole("dialog", { name: "Welcome to HangaPrint" });
@@ -88,6 +107,7 @@ async function placeOrder(customer) {
   await customer.context().setOffline(false);
   await customer.reload();
   await customer.getByText("Draft restored from this device.", { exact: true }).waitFor();
+  await customer.getByText("Fine-tune", { exact: true }).click();
   await customer.getByLabel("Artwork layer").selectOption("0");
   assert.equal(await customer.getByRole("textbox", { name: "Text", exact: true }).inputValue(), "Hanga Print");
   assert.equal(await customer.getByRole("radio", { name: "M", exact: true }).getAttribute("aria-checked"), "true");
@@ -98,7 +118,10 @@ async function placeOrder(customer) {
   await customer.getByRole("heading", { name: "Your cart" }).waitFor();
   assert.equal(await customer.getByRole("link", { name: "Edit design" }).count(), 1, "Editing replaces the existing line");
   await customer.getByRole("link", { name: "Go to checkout", exact: true }).click();
+  assert.equal(await customer.evaluate(() => typeof window.crypto.randomUUID), "undefined",
+    "Checkout runs on a forwarded-style HTTP origin without crypto.randomUUID");
 
+  await customer.getByRole("button", { name: "Continue as guest", exact: true }).click();
   await verifyPhone(customer, "0780000000");
 
   await customer.getByLabel("Full name").fill("Sandbox Customer");
@@ -106,67 +129,119 @@ async function placeOrder(customer) {
   await customer.getByLabel("Sector, street or landmark").fill("Sandbox test address");
   await customer.getByRole("checkbox", { name: /Print as shown/ }).check();
   await customer.getByRole("checkbox", { name: /I own or have permission/ }).check();
+  let firstOrder;
+  await customer.route("**/api/checkout", async (route) => {
+    const response = await route.fetch({ url: `${operatorBase}/api/checkout` });
+    assert.ok(response.ok());
+    firstOrder = (await response.json()).orderId;
+    await route.fulfill({ status: 503, json: { error: "Retry checkout." } });
+  }, { times: 1 });
+  await customer.getByRole("button", { name: /Continue to payment/ }).click();
+  await customer.getByRole("alert").filter({ hasText: "Retry checkout." }).waitFor();
   await customer.getByRole("button", { name: /Continue to payment/ }).click();
   await customer.getByRole("button", { name: "Send payment prompt" }).click();
+  assert.ok(firstOrder && new URL(customer.url()).pathname === `/pay/${firstOrder}`, "CHECKOUT-HTTP: Retrying a lost response opens the same guest order");
   await customer.getByRole("link", { name: /Open test payment simulator/ }).click();
   await customer.getByRole("button", { name: /Approve payment/ }).click();
-  const setupLink = customer.getByRole("link", { name: "Set up account", exact: true });
-  await setupLink.waitFor();
-  const setupPath = await setupLink.getAttribute("href");
-  assert.ok(setupPath, "Payment confirmation links to optional account setup");
+  await customer.getByRole("heading", { name: "Payment received!" }).waitFor();
+  assert.equal(await customer.getByRole("link", { name: "Set up account" }).count(), 0, "Paid guests see tracking without an account invitation");
   await customer.getByRole("main").getByRole("link", { name: "Track my order", exact: true }).click();
   await customer.waitForURL(/\/orders\/ord_/);
   await customer.getByRole("heading", { name: "Order confirmed" }).waitFor();
+  const preview = await customer.locator('main img[src^="/api/media/design/"]').first().getAttribute("src");
+  assert.ok(preview);
+  const previewStatus = await customer.evaluate(async (imagePath) => {
+    const entitled = await fetch(imagePath);
+    const withoutToken = await fetch(new URL(imagePath, location.href).pathname);
+    return [entitled.status, withoutToken.status];
+  }, preview);
+  assert.deepEqual(previewStatus, [200, 404], "AUTH-SCOPE: The guest cart loses access to finalized artwork");
   console.log("Storefront, studio, cart, OTP, checkout and sandbox payment passed.");
-  return setupPath;
 }
 
-async function verifyOptionalAccount(customer, orderPath, orderUrl, orderNumber, setupPath) {
+async function signInWithPassword(page, phone, password) {
+  await page.getByLabel("Mobile number").fill(phone);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("heading", { name: "Your account", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Send code" }).count(), 0, "AUTH-LOGIN: Password sign-in uses no SMS");
+}
+
+async function verifyOptionalAccount(customer, orderPath, orderUrl, orderNumber) {
   const visitor = await browser.newPage();
   try {
     assert.equal((await visitor.goto(orderUrl)).status(), 200, "Private tracking works without an account or session");
     assert.equal((await visitor.goto(`${base}${orderPath}`)).status(), 404, "Order ID alone does not grant access");
     await visitor.goto(`${base}/account?mode=orders`);
-    await verifyPhone(visitor, "0780000001");
-    await visitor.getByRole("heading", { name: "Your orders will appear here" }).waitFor();
-    assert.equal((await visitor.goto(`${base}${orderPath}`)).status(), 404, "Another verified customer cannot open the order");
+    await visitor.getByRole("link", { name: "Help finding my order" }).waitFor();
+    assert.equal(await visitor.getByRole("button", { name: "Send code" }).count(), 0, "Order lookup does not ask for verification by SMS");
   } finally {
     await visitor.close();
   }
 
-  await customer.goto(`${base}/account?mode=orders`);
-  await customer.getByRole("heading", { name: "My orders", exact: true }).waitFor();
-  await customer.getByRole("link", { name: new RegExp(orderNumber) }).waitFor();
-  assert.equal(await customer.getByText("Create an account", { exact: true }).count(), 0, "Signed-in guests see order history without a signup card");
-  await customer.goto(`${base}${setupPath}`);
-  await customer.getByRole("link", { name: "Continue without an account" }).click();
-  await customer.getByRole("heading", { name: "My orders", exact: true }).waitFor();
-  await customer.goto(`${base}${setupPath}`);
-  await customer.getByRole("button", { name: "Create account", exact: true }).click();
+  // The browser which just placed the guest order still has only checkout access.
+  assert.equal((await customer.goto(`${base}${orderPath}`)).status(), 404, "AUTH-SCOPE: Guest verification cannot read an order by ID");
+  await customer.goto(`${base}/account`);
+  await customer.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  const activationStatus = await customer.evaluate(async () => (await fetch("/api/customer/enroll", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+  })).status);
+  assert.equal(activationStatus, 401, "AUTH-SCOPE: A checkout code cannot activate an account");
+  await customer.getByRole("link", { name: "Set your password", exact: true }).click();
+  // Sign-in has a phone field too. Wait for the enrollment form before filling it.
+  await customer.getByRole("region", { name: "Account setup" }).waitFor();
+  await verifyPhone(customer, "0780000000");
+  await customer.getByLabel("Full name").fill("Sandbox Customer");
+  await customer.getByLabel("New password").fill("Orange Market Routes 62");
+  await customer.getByRole("button", { name: "Set password", exact: true }).click();
+  await customer.getByRole("heading", { name: "Save your recovery code" }).waitFor();
+  const recoveryCode = await customer.locator("main code").innerText();
+  await customer.getByRole("link", { name: "Open my account" }).click();
   await customer.getByRole("heading", { name: "Your account", exact: true }).waitFor();
+
   await customer.getByRole("link", { name: /In progress/ }).click();
   await customer.getByRole("link", { name: new RegExp(orderNumber) }).waitFor();
   await customer.getByLabel("Full name").fill("Returning Customer");
   await customer.getByRole("button", { name: "Save name", exact: true }).click();
   await customer.getByText("Profile saved.", { exact: true }).waitFor();
   await customer.getByRole("button", { name: "Sign out", exact: true }).click();
-  await customer.getByRole("heading", { name: "Your HangaPrint account", exact: true }).waitFor();
-  await customer.getByRole("link", { name: "Create an account", exact: true }).waitFor();
-  await verifyPhone(customer, "0780000000");
-  await customer.getByRole("heading", { name: "Your account", exact: true }).waitFor();
+  await customer.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  await signInWithPassword(customer, "0780000000", "Orange Market Routes 62");
   assert.equal(await customer.getByLabel("Full name").inputValue(), "Returning Customer");
-  await customer.goto(`${base}${setupPath}`);
-  await customer.getByRole("heading", { name: "Profile", exact: true }).waitFor();
-  assert.equal(await customer.getByRole("heading", { name: "Finish setting up your account", exact: true }).count(), 0, "Existing accounts always show the profile without a setup form");
-  console.log("Guest order access, account opt-in, profile persistence and customer isolation passed.");
+
+  const recovery = await browser.newPage();
+  try {
+    await recovery.goto(`${base}/account?mode=recover`);
+    await recovery.getByLabel("Mobile number").fill("0780000000");
+    await recovery.getByLabel("Recovery code", { exact: true }).fill(recoveryCode);
+    await recovery.getByLabel("New password").fill("Market Lane Indigo 308");
+    await recovery.getByRole("button", { name: "Reset password", exact: true }).click();
+    await recovery.getByRole("heading", { name: "Save your recovery code" }).waitFor();
+    assert.ok(await recovery.locator("main code").innerText() !== recoveryCode, "AUTH-RECOVERY: Reset replaces the recovery code");
+    await customer.reload();
+    await customer.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+    await signInWithPassword(customer, "0780000000", "Market Lane Indigo 308");
+    await recovery.getByRole("link", { name: "Sign in with your new password" }).click();
+    await recovery.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  } finally {
+    await recovery.close();
+  }
+  await customer.goto(`${base}/studio/classic-tee`);
+  await customer.getByRole("button", { name: /Add text/ }).click();
+  await customer.getByRole("radio", { name: "M", exact: true }).click();
+  await customer.getByRole("button", { name: /Add to cart/ }).click();
+  await customer.getByRole("link", { name: "Go to checkout", exact: true }).click();
+  await customer.getByText("Phone verified", { exact: true }).waitFor();
+  assert.equal(await customer.getByRole("button", { name: "Send code" }).count(), 0, "Signed-in checkout reuses account verification");
+  console.log("Guest order isolation, password enrollment and login, profile persistence, recovery and signed-in checkout passed.");
 }
 
 async function fulfilOrder(operator, orderPath) {
-  await operator.goto(`${base}/admin/login`);
+  await operator.goto(`${operatorBase}/admin/login`);
   await operator.getByLabel("Email").fill(env.ADMIN_EMAIL);
   await operator.getByLabel("Password").fill(env.ADMIN_PASSWORD);
   await operator.getByRole("button", { name: "Sign in" }).click();
-  await operator.waitForURL(`${base}/admin`);
+  await operator.waitForURL(`${operatorBase}/admin`);
   await operator.getByRole("link", { name: "Production", exact: true }).click();
   await operator.getByRole("heading", { name: "Production queue" }).waitFor();
   await operator.getByRole("navigation", { name: "Production filters" }).getByRole("link", { name: "Ready to route" }).click();
@@ -175,7 +250,7 @@ async function fulfilOrder(operator, orderPath) {
   const printLink = operator.getByRole("link", { name: /Print file \(front\)/ });
   const printPath = await printLink.getAttribute("href");
   assert.ok(printPath, "The order exposes a print file link to the operator");
-  const download = await operator.request.get(new URL(printPath, base).href);
+  const download = await operator.request.get(new URL(printPath, operatorBase).href);
   assert.ok(download.ok(), "Operator can download the front print file");
   assert.match(download.headers()["content-type"], /image\/png/);
 
@@ -217,16 +292,24 @@ async function fulfilOrder(operator, orderPath) {
 
 try {
   await setup();
-  browser = await chromium.launch({ executablePath: process.env.E2E_BROWSER_EXECUTABLE });
+  await verifyOtpIsSingleUse();
+  browser = await chromium.launch({
+    executablePath: process.env.E2E_BROWSER_EXECUTABLE,
+    args: ["--no-proxy-server", `--host-resolver-rules=MAP ${browserHost} ${host}`],
+  });
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  phone.setDefaultTimeout(45000);
+  try { await checkStudioFlow(phone, base); } finally { await phone.close(); }
   customer = await browser.newPage();
   operator = await browser.newPage();
-  const setupPath = await placeOrder(customer);
+  await placeOrder(customer);
   const orderUrl = customer.url();
   const orderPath = new URL(orderUrl).pathname;
   const orderNumber = (await customer.locator("main").innerText()).match(/\bHH-\d+\b/)?.[0];
   assert.ok(orderNumber, "The storefront shows an order number");
-  await verifyOptionalAccount(customer, orderPath, orderUrl, orderNumber, setupPath);
+  await verifyOptionalAccount(customer, orderPath, orderUrl, orderNumber);
   await fulfilOrder(operator, orderPath);
+  await customer.goto(`${base}/account`);
   await customer.getByRole("link", { name: /Past orders/ }).click();
   await customer.getByRole("link", { name: new RegExp(orderNumber) }).click();
   await customer.getByRole("heading", { name: "Delivered", exact: true }).waitFor();

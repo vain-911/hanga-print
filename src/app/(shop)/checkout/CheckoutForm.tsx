@@ -1,13 +1,16 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneVerify } from "@/components/shop/PhoneVerify";
 import type { CartLine } from "@/lib/data";
 import { Icon } from "@/components/Icon";
 import { rwf } from "@/lib/format";
 import { KIGALI_DISTRICTS } from "@/lib/config";
+import { displayPhone } from "@/lib/phone";
 
 type Props = {
+  idempotencyKey: string;
   items: Pick<CartLine, "designId" | "productName" | "colorName" | "size" | "quantity">[];
   verifiedPhone: string | null; defaultName: string; subtotal: number; deliveryFee: number;
   pickupLocation: string; deliveryNote: string; testMode: boolean;
@@ -15,7 +18,9 @@ type Props = {
 
 export function CheckoutForm(p: Props) {
   const router = useRouter();
-  const [verified, setVerified] = useState(!!p.verifiedPhone);
+  const [verifiedPhone, setVerifiedPhone] = useState(p.verifiedPhone);
+  const [guest, setGuest] = useState(false);
+  const verified = !!verifiedPhone;
   const [name, setName] = useState(p.defaultName);
   const [fulfillment, setF] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
   const [district, setDistrict] = useState<string>("");
@@ -25,7 +30,7 @@ export function CheckoutForm(p: Props) {
   const [acceptPolicy, setPolicy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const idem = useMemo(() => crypto.randomUUID(), []);
+  const idempotencyKey = useRef(p.idempotencyKey);
   const fee = fulfillment === "DELIVERY" ? p.deliveryFee : 0;
 
   const submit = async () => {
@@ -33,7 +38,7 @@ export function CheckoutForm(p: Props) {
     try {
       const response = await fetch("/api/checkout", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, fulfillment, district: district || undefined, addressLine, addressNotes, printAsShown, acceptPolicy, deferPayment: true, idempotencyKey: idem }),
+        body: JSON.stringify({ name, fulfillment, district: district || undefined, addressLine, addressNotes, printAsShown, acceptPolicy, deferPayment: true, idempotencyKey: idempotencyKey.current }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Checkout could not be completed.");
@@ -56,10 +61,20 @@ export function CheckoutForm(p: Props) {
           {verified ? (
             <div>
               <p className="label">Phone number</p>
-              <p className="flex min-h-11 items-center rounded-xl border border-line px-3">{p.verifiedPhone || "Verified"}</p>
+              <p className="flex min-h-11 items-center rounded-xl border border-line px-3">{verifiedPhone}</p>
               <p className="badge-success mt-2">Phone verified</p>
             </div>
-          ) : <PhoneVerify onVerified={() => { setVerified(true); router.refresh(); }} />}
+          ) : guest ? (
+            <div className="space-y-2">
+              <PhoneVerify purpose="checkout" onVerified={(phone) => setVerifiedPhone(displayPhone(phone))} />
+              <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline" href="/account?next=checkout">Sign in instead</Link>
+            </div>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Link className="btn-ghost" href="/account?next=checkout">Sign in</Link>
+              <button className="btn-primary" type="button" onClick={() => setGuest(true)}>Continue as guest</button>
+            </div>
+          )}
         </section>
 
         <fieldset disabled={!verified || busy} className="space-y-4 border-t border-line pt-4 disabled:opacity-60">

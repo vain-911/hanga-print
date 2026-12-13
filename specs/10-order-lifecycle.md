@@ -39,4 +39,4 @@ Alongside, `proofStatus` (see 09) and `paymentStatus` (`UNPAID`, `PAID`, `PARTIA
 - Production cannot start without payment, partner, and a closed proof (covered by unit tests).
 - Cancelling after production starts is refused.
 - A QC failure returns the order to production and records the reason.
-- All 12 tests in `tests/state.test.ts` pass (`npm test`).
+- The lifecycle regression cases in [state tests](../tests/state.test.ts) pass. The outstanding proof-revision case is tracked in [conditional proof](09-conditional-proof.md).

@@ -33,5 +33,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
   const key = (side && design.sides.find((s) => s.side === side)?.preview) || design.preview;
   const buf = await getFile(key);
-  return new NextResponse(new Uint8Array(buf), { headers: { "Content-Type": contentType(key), "Cache-Control": "private, max-age=3600" } });
+  return new NextResponse(new Uint8Array(buf), { headers: { "Content-Type": contentType(key), "Cache-Control": "private, no-store" } });
 }

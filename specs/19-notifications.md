@@ -1,15 +1,13 @@
 # 19 · Notifications (SMS)
 
-**Status:** Built with a **console stub**; real SMS provider not yet connected · **Area:** Platform · **Code:** `src/lib/sms.ts`, callers in `src/lib/orders/service.ts`, `src/lib/orders/payments.ts`, `src/lib/otp.ts`
+**Status:** Console sandbox and Twilio adapter built; hosted delivery needs sender setup · **Area:** Platform · **Code:** `src/lib/sms.ts`, callers in `src/lib/orders/service.ts`, `src/lib/orders/payments.ts`, `src/lib/otp.ts`
 
 ## Purpose
 Keep customers informed at the moments that matter, with a link to their order, so they do not need to ask.
 
 ## Adapter
-```ts
-interface SmsProvider { send(to: string, message: string): Promise<void> }
-```
-`notify(to, message)` wraps the provider and **swallows errors** (logged only): a failed SMS never changes order state or blocks an action. The MVP provider prints messages to the server log. A real provider (a Rwanda-capable SMS aggregator with a sender id) is added by implementing `send` in `src/lib/sms.ts` and switching the exported `sms` provider; `SMS_PROVIDER` is currently only read to decide whether the dev OTP display is allowed (see 05), so selection by env var is part of that future work.
+
+`sendSms` delivers verification codes and reports delivery-request failures to the caller. `notify` logs transport errors without changing order state. Local sandbox messages go to the server log. Hosted SMS uses a configured Twilio Messaging Service with a Rwanda-capable sender. Payment confirmation always offers tracking.
 
 ## Messages sent
 | Trigger | Message gist |
@@ -28,7 +26,7 @@ All messages are in English, start with the brand name and contain no partner in
 ## Rules
 - SMS is sent **after** the database transaction commits.
 - The tracking link includes the private order token (see 08).
-- Customer-visible timeline events exist for the same moments, so the order page is the source of truth if an SMS is missed.
+- Customer-visible timeline events accompany order notifications, so the order page is the source of truth if an SMS is missed.
 
 ## Acceptance criteria
 - With the console provider, each trigger above logs one `[sms]` line.

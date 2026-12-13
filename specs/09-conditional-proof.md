@@ -1,6 +1,6 @@
 # 09 · Conditional proof
 
-**Status:** Built · **Area:** Customer + Operator · **Code:** `src/lib/orders/service.ts` (`requestProof`, `waiveProof`, `customerProofDecision`, `markReviewed`), `src/app/(shop)/orders/[id]/` (`ProofPanel`), `src/app/api/media/proof/[id]`, `src/lib/orders/queues.ts`, table `proofs`
+**Status:** Built for first proof, decisions and waiver. Revision and overdue handling have known gaps · **Area:** Customer + Operator · **Code:** `src/lib/orders/service.ts` (`requestProof`, `waiveProof`, `customerProofDecision`, `markReviewed`), `src/app/(shop)/orders/[id]/` (`ProofPanel`), `src/app/api/media/proof/[id]`, `src/lib/orders/queues.ts`, table `proofs`
 
 ## Purpose
 Proof approval protects quality but can stall orders when customers do not respond. In HangaPrint a proof is **not a default step**. The customer's checkout approval of the studio mockup ("Print as shown") is the approval. A proof is requested only when something needs checking, and it can never block an order forever.
@@ -22,6 +22,13 @@ Proof approval protects quality but can stall orders when customers do not respo
 - Open proofs appear in the **Proofs** queue.
 - After **48 hours** without an answer the order is shown as overdue ("Proof unanswered 48h+ — call the customer").
 - Waiving always lets the operator proceed.
+
+## Known implementation gaps
+
+- **PROOF-01** After a customer requests changes, the operator must be able to issue the next version while production stays blocked. The current request guard treats `CHANGES_REQUESTED` as an open proof and rejects the new request.
+- **PROOF-02** The unanswered interval must start when the current proof was sent. The current queue uses the order’s last update, so an unrelated edit can delay the reminder.
+
+Both scenarios are outstanding verification cases for HP-07 in the [development roadmap](../docs/DEVELOPMENT_ROADMAP.md).
 
 ## Proof status values
 `NOT_REQUIRED → REQUESTED ⇄ CHANGES_REQUESTED → APPROVED | WAIVED`

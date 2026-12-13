@@ -39,5 +39,9 @@ The active provider is chosen by `PAYMENT_PROVIDER` (default `sandbox`). Adding 
 - A payment for the wrong amount never marks an order paid.
 - An order cannot reach production unless `paymentStatus = PAID` (see 10).
 
+## Known concurrency gaps
+
+**PAY-01** Concurrent starts for one unpaid order should produce one active prompt. The current lookup and provider initiation are separate operations. **PAY-02** Distinct callbacks for the same successful capture should increase the captured balance once. The current handler reads the payment attempt before locking the order. Event-ID deduplication covers a repeated identifier. Both concurrency cases remain open under HP-05 in the [development roadmap](../docs/DEVELOPMENT_ROADMAP.md).
+
 ## Open items before launch
 Provider contract and API keys; real callback signature scheme; refund API (refunds are recorded manually for now, see 14); payment fees for margin reporting; handling of pending timeouts for real providers.

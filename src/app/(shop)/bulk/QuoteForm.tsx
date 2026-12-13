@@ -22,15 +22,15 @@ export function QuoteForm() {
           <option value="T-shirts">Classic Cotton Tee</option><option value="Mugs">Ceramic Mug</option><option>T-shirts and mugs</option><option>Something else</option>
         </select>
       </div>
-      <div><label className="label" htmlFor="qty">Quantity</label><input className="input" id="qty" name="quantity" type="number" min={10} required defaultValue={25} /></div>
-      <div><label className="label" htmlFor="deadline">Needed by</label><input className="input" id="deadline" name="deadline" placeholder="e.g. 21 December" /></div>
-      <div><label className="label" htmlFor="name">Full name</label><input className="input" id="name" name="name" required autoComplete="name" /></div>
+      <div><label className="label" htmlFor="qty">Quantity</label><input className="input" id="qty" name="quantity" type="number" min={10} max={100000} required defaultValue={25} /></div>
+      <div><label className="label" htmlFor="deadline">Needed by</label><input className="input" id="deadline" name="deadline" maxLength={40} placeholder="e.g. 21 December" /></div>
+      <div><label className="label" htmlFor="name">Full name</label><input className="input" id="name" name="name" minLength={2} maxLength={80} required autoComplete="name" /></div>
       <div><label className="label" htmlFor="phone">Phone number</label><input className="input" id="phone" name="phone" required inputMode="tel" autoComplete="tel" placeholder="e.g. +250 78X XXX XXX" /></div>
       <details>
         <summary className="cursor-pointer text-sm font-medium text-primary">Add organisation or order details</summary>
         <div className="mt-3 space-y-3">
-          <div><label className="label" htmlFor="org">Organisation (optional)</label><input className="input" id="org" name="organization" /></div>
-          <div><label className="label" htmlFor="notes">Details (optional)</label><textarea className="input min-h-24" id="notes" name="notes" placeholder="Colours, sizes, artwork or delivery location" /></div>
+          <div><label className="label" htmlFor="org">Organisation (optional)</label><input className="input" id="org" name="organization" maxLength={120} /></div>
+          <div><label className="label" htmlFor="notes">Details (optional)</label><textarea className="input min-h-24" id="notes" name="notes" maxLength={1500} placeholder="Colours, sizes, artwork or delivery location" /></div>
         </div>
       </details>
       {state && "error" in state && <p role="alert" className="text-sm text-danger">{state.error}</p>}

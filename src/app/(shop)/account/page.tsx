@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, t } from "@/db";
-import { getCustomerSession } from "@/lib/session";
+import { getCustomerSession, getEnrollmentSession } from "@/lib/session";
 import { customerStatus } from "@/lib/orders/state";
 import { dateOnly, orderNo, rwf } from "@/lib/format";
 import { displayPhone } from "@/lib/phone";
 import { Icon } from "@/components/Icon";
-import { SignIn } from "./SignIn";
+import { ManageRecoveryCode, RecoverPassword, SignIn } from "./SignIn";
+import { Enroll } from "./Enroll";
 import { ProfileForm } from "./ProfileForm";
 
 export const metadata = { title: "Customer account", robots: { index: false } };
 
-type AccountQuery = { mode?: string; status?: string; setup?: string };
+type AccountQuery = { mode?: string; status?: string; setup?: string; next?: string };
 
 const badgeClass = { neutral: "badge-neutral", info: "badge-info", warn: "badge-warn", success: "badge-success", danger: "badge-danger" };
 
@@ -19,53 +20,58 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const [session, params] = await Promise.all([getCustomerSession(), searchParams]);
   const lookup = params.mode === "orders";
   const setup = params.setup === "1";
+  const checkout = params.next === "checkout";
+  const checkoutQuery = checkout ? "&next=checkout" : "";
   const [customer] = session ? await db.select({
     id: t.customers.id,
     name: t.customers.name,
     phone: t.customers.phone,
-    accountCreatedAt: t.customers.accountCreatedAt,
   }).from(t.customers).where(and(eq(t.customers.id, session.cid), eq(t.customers.phone, session.phone))).limit(1) : [];
 
   if (!customer) {
+    const enrollment = setup ? await getEnrollmentSession() : null;
+    const [existing] = enrollment ? await db.select({
+      name: t.customers.name, passwordHash: t.customers.passwordHash,
+    }).from(t.customers).where(and(eq(t.customers.id, enrollment.cid), eq(t.customers.phone, enrollment.phone))).limit(1) : [];
+    const recovering = params.mode === "recover";
+    const orderLookup = lookup && !recovering && !setup;
     return (
-      <div className="customer-flow max-w-[660px]">
+      <div className="customer-flow max-w-[560px]">
         <header className="mb-6 space-y-3">
-          <h1 className="h-display">{lookup ? "Find your orders" : setup ? "Create your HangaPrint account" : "Your HangaPrint account"}</h1>
-          <p className="max-w-[52ch] text-slate">
-            {lookup ? "Verify the phone number you used at checkout to see your orders." : setup ? "Verify your mobile number to continue." : "Use your mobile number to sign in."}
+          <h1 className="h-display">{setup ? "Set up your account" : recovering ? "Reset your password" : orderLookup ? "Track your order" : "Sign in"}</h1>
+          <p className="max-w-[48ch] text-slate">
+            {setup ? "Verify your phone and choose a password. If you already had a HangaPrint profile, your orders will be there when you finish."
+              : recovering ? "Use the recovery code you saved when setting your password."
+              : orderLookup ? "Open the private tracking link from your order confirmation, or sign in to see your order history."
+              : "Use your mobile number and password to open your account."}
           </p>
         </header>
-        <section className="card p-5 sm:p-6" aria-labelledby="phone-verification-title">
-          <h2 id="phone-verification-title" className="mb-4 text-[22px] font-semibold">Verify your phone</h2>
-          <SignIn />
-        </section>
-        {!lookup && !setup && <Link href="/account?setup=1" className="mt-5 inline-block text-sm font-semibold text-primary hover:underline">Create an account</Link>}
-        <p className="mt-5 text-sm text-slate">You can shop as a guest and track an order with the private link in your SMS.</p>
-        <Link href={lookup ? "/account" : "/#products"} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
-          {lookup ? "Go to customer account" : "Continue shopping"}
-        </Link>
+        {orderLookup ? (
+          <div className="card space-y-3 p-5 sm:p-6">
+            <Link href="/account" className="btn-primary w-full">Sign in to see orders</Link>
+            <Link href="/help" className="btn-ghost w-full">Help finding my order</Link>
+          </div>
+        ) : (
+          <section className="card p-5 sm:p-6" aria-label={setup ? "Account setup" : recovering ? "Password recovery" : "Account sign-in"}>
+            {setup ? <Enroll checkout={checkout} initialName={existing?.name ?? ""} verified={!!existing && !existing.passwordHash} />
+              : recovering ? <RecoverPassword /> : <SignIn checkout={checkout} />}
+          </section>
+        )}
+        {!orderLookup && <div className="mt-5 space-y-3 text-sm">
+          {!setup && !recovering && <>
+            <p>New here? <Link href={`/account?setup=1${checkoutQuery}`} className="font-semibold text-primary hover:underline">Sign up</Link></p>
+            <p>Used SMS to sign in before? <Link href={`/account?setup=1${checkoutQuery}`} className="font-semibold text-primary hover:underline">Set your password</Link></p>
+          </>}
+          {(setup || recovering) && <Link href={checkout ? "/account?next=checkout" : "/account"} className="block font-semibold text-primary hover:underline">Back to sign in</Link>}
+          <Link href={recovering ? "/help" : checkout ? "/checkout" : "/#products"} className="block font-semibold text-primary hover:underline">
+            {recovering ? "Help with recovery" : checkout ? "Return to checkout" : "Continue shopping"}
+          </Link>
+        </div>}
       </div>
     );
   }
 
-  const account = customer.accountCreatedAt !== null;
   const phone = displayPhone(customer.phone);
-  if (setup && !account) {
-    return (
-      <div className="customer-flow max-w-[660px]">
-        <header className="mb-6 space-y-3">
-          <h1 className="h-display">Finish setting up your account</h1>
-          <p className="text-slate">Add your name to make future checkouts quicker. Your orders are linked to {phone}.</p>
-        </header>
-        <section className="card p-5 sm:p-6" aria-labelledby="activate-title">
-          <h2 id="activate-title" className="mb-4 text-xl font-semibold">Your details</h2>
-          <ProfileForm name={customer.name} creating />
-          <Link href="/account?mode=orders" className="btn mt-3 w-full text-primary hover:bg-ivory">Continue without an account</Link>
-        </section>
-      </div>
-    );
-  }
-
   const orders = (await db.select({
     id: t.orders.id, number: t.orders.number, status: t.orders.status, proofStatus: t.orders.proofStatus,
     createdAt: t.orders.createdAt, fulfillment: t.orders.fulfillment, total: t.orders.total,
@@ -89,8 +95,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="customer-flow space-y-6 md:space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 space-y-2">
-          <h1 className="h-display">{account ? "Your account" : "My orders"}</h1>
-          <p className="break-words text-slate">{account ? `Welcome back, ${customer.name}.` : "Orders linked to your verified mobile number."}</p>
+          <h1 className="h-display">Your account</h1>
+          <p className="break-words text-slate">Welcome back, {customer.name}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`${orderView}#account-orders`} className="btn-ghost">
@@ -174,7 +180,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
         <aside className="card divide-y divide-line">
           <section className="space-y-4 p-5 sm:p-6" aria-labelledby="profile-title">
-            <h2 id="profile-title" className="text-xl font-bold">{account ? "Profile" : "Signed in"}</h2>
+            <h2 id="profile-title" className="text-xl font-bold">Profile</h2>
             <div className="flex items-center gap-3">
               <Icon name="smartphone" size={22} className="text-primary" />
               <div>
@@ -182,7 +188,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 <p className="tabular font-semibold">{phone}</p>
               </div>
             </div>
-            {account && <div className="border-t border-line pt-4"><ProfileForm name={customer.name} /></div>}
+            <div className="border-t border-line pt-4"><ProfileForm name={customer.name} /></div>
+            <ManageRecoveryCode />
             <form action="/api/logout" method="post">
               <button className="btn-ghost">Sign out</button>
             </form>

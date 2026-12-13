@@ -39,6 +39,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     : o.status === "READY_FOR_PICKUP" ? "Your order is ready to collect."
     : o.status === "OUT_FOR_DELIVERY" ? "Your order is on its way."
     : o.proofStatus === "REQUESTED" ? "Review the proof below so we can continue with your order."
+    : o.proofStatus === "CHANGES_REQUESTED" ? "We’ll share a new proof when it’s ready."
     : "We’ll text you when your order is ready to go.";
 
   return (

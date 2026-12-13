@@ -48,7 +48,7 @@ export function FirstVisitWelcome() {
           <div className="my-auto">
             <h1 ref={title} tabIndex={-1} id="welcome-title" className="text-balance text-4xl font-bold leading-[1.04] tracking-tight focus-visible:[outline-style:none] sm:text-5xl">Welcome to HangaPrint</h1>
             <p id="welcome-description" className="mt-3 max-w-[36ch] text-pretty text-slate">
-              Put your design on a T-shirt or mug, printed in Kigali. Create an account to see your orders in one place.
+              Put your design on a T-shirt or mug, printed in Kigali. Create an account to save your profile and sign in with a password next time.
             </p>
             <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
               <Link href="/account?setup=1" onClick={closeWelcome} className="btn-primary">Sign up</Link>

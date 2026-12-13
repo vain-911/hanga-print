@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Canvas as FCanvas, FabricObject } from "fabric";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { openStudioDraft, StudioAutosave, type DraftData, type DraftStatus } from "./studioDraft";
 import { ArtworkHistory, isArtwork, type ArtObject } from "./artworkHistory";
 import { Icon } from "@/components/Icon";
@@ -32,7 +32,8 @@ type SavedDesign = {
   sides: Pick<DesignSide, "side" | "canvas">[];
 };
 
-type SideState = { count: number; outOfBounds: boolean; minDpi: number | null };
+type PrintIssue = { side: PrintArea["side"]; layer: ArtObject; label: string; outside: boolean; dpi: number | null };
+type SideState = { issues: PrintIssue[]; count: number; outOfBounds: boolean; minDpi: number | null };
 const W = 800; // logical canvas size (mockup coordinate space)
 const FONTS = [
   { label: "Outfit", value: "Outfit" },
@@ -70,7 +71,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
   const tee = product.kind === "tee";
   const areas = useMemo(() => tee ? product.printAreas.map(fullTeeArea) : product.printAreas, [product.printAreas, tee]);
   const kind = product.kind === "mug" || product.kind === "tee" ? product.kind : null;
-  const [previewMode, setPreviewMode] = useState<"edit" | "preview">(kind === "tee" ? "preview" : "edit");
+  const [previewMode, setPreviewMode] = useState<"edit" | "preview">(kind ? "preview" : "edit");
   const [color, setColor] = useState(product.colors.find((c) => c.key === (saved?.color ?? initialColor))?.key ?? product.colors[0].key);
   const [side, setSide] = useState<PrintArea["side"]>(areas[0].side);
   const activeSide = useRef(side);
@@ -78,7 +79,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
   const [previewView, setPreviewView] = useState({ side: areas[0].side, angle: 0 });
   const [size, setSize] = useState<string | null>(saved?.size ?? null);
   const [qty, setQty] = useState(saved?.quantity ?? 1);
-  const [sides, setSides] = useState<Record<string, SideState>>(() => Object.fromEntries(areas.map((a) => [a.side, { count: 0, outOfBounds: false, minDpi: null }])));
+  const [sides, setSides] = useState<Record<string, SideState>>(() => Object.fromEntries(areas.map((a) => [a.side, { issues: [], count: 0, outOfBounds: false, minDpi: null }])));
   const [selected, setSelected] = useState<ArtObject | null>(null);
   const [, force] = useState(0);
   const [toolHost, setToolHost] = useState<HTMLDivElement | null>(null);
@@ -98,6 +99,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
 
   const [error, setError] = useState<string | null>(null);
 
+  const textField = useRef<HTMLInputElement>(null);
   const holders = useRef<Record<string, HTMLDivElement | null>>({});
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvases = useRef<Record<string, FCanvas>>({});
@@ -119,18 +121,25 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
     let out = false;
     let minDpi: number | null = null;
     const arts = c.getObjects().filter(isArtwork).filter(o => o.text === undefined || o.text.trim().length > 0);
-    for (const o of arts) {
+    const issues: PrintIssue[] = [];
+    for (const [index, o] of arts.entries()) {
+      let outside = false, dpi: number | null = null;
       if (tee) {
-        if (!onTee(s, o.getCenterPoint())) out = true;
+        outside = !onTee(s, o.getCenterPoint());
       } else {
         const bounds = o.getBoundingRect();
-        if (bounds.left < r.x - 2 || bounds.top < r.y - 2 || bounds.left + bounds.width > r.x + r.w + 2 || bounds.top + bounds.height > r.y + r.h + 2) out = true;
+        if (bounds.left < r.x - 2 || bounds.top < r.y - 2 || bounds.left + bounds.width > r.x + r.w + 2 || bounds.top + bounds.height > r.y + r.h + 2) outside = true;
       }
       if (o.type === "image" && o.hhNatW) {
         const widthCm = o.getScaledWidth() / r.w * a.widthCm;
         const heightCm = o.getScaledHeight() / r.h * a.heightCm;
-        const dpi = Math.round(2.54 * Math.min(o.hhNatW / widthCm, o.height / heightCm));
-        minDpi = minDpi === null ? dpi : Math.min(minDpi, dpi);
+        dpi = 2.54 * Math.min(o.hhNatW / widthCm, o.height / heightCm);
+        minDpi = minDpi === null ? Math.round(dpi) : Math.min(minDpi, Math.round(dpi));
+      }
+      out ||= outside;
+      if (outside || (dpi !== null && Math.round(dpi) < LOW_DPI_WARN)) {
+        const label = o.text?.trim() || `Image ${index + 1}`;
+        issues.push({ side: s, layer: o, label, outside, dpi });
       }
     }
     const guide = guides.current[s];
@@ -141,7 +150,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
     c.requestRenderAll();
     onArtwork.current?.(s);
     autosave.current?.changed(duringGesture);
-    setSides((prev) => ({ ...prev, [s]: { count: arts.length, outOfBounds: out, minDpi } }));
+    setSides((prev) => ({ ...prev, [s]: { issues, count: arts.length, outOfBounds: out, minDpi } }));
   }, [areas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const previewArtwork = useMemo<PreviewArtwork>(() => ({
@@ -449,13 +458,18 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
     evaluate(side);
   };
 
-  const addText = async () => {
+  const addText = () => {
     const fabric = fabricRef.current!;
     const t = new fabric.IText("Your text", { fontFamily: "Outfit", fontSize: 56, fill: color === "black" || color === "maroon" || color === "cobalt" ? "#FFFFFF" : "#17191F", fontWeight: "700", textAlign: "center" }) as unknown as ArtObject;
-    placeCentered(t, 0.7);
+    // Focus during the original tap so phone browsers can open their keyboard.
+    flushSync(() => placeCentered(t, 0.7));
+    textField.current?.focus();
+    textField.current?.select();
   };
 
-  const onFile = async (file: File | undefined) => {
+  const onFile = async (file: File | undefined, issue?: PrintIssue) => {
+    const targetSide = issue?.side ?? side;
+    const canvas = canvases.current[targetSide];
     setError(null);
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError("Please upload a PNG, JPG or WEBP image.");
@@ -466,7 +480,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
     try {
       const fabric = fabricRef.current!;
       const img = (await fabric.FabricImage.fromURL(url)) as unknown as ArtObject;
-      if (!current()) return;
+      if (canvases.current[targetSide] !== canvas || !canvas || (issue && !canvas.contains(issue.layer))) return;
       if ((saved?.uploadCount ?? 0) + uploads.current.length >= 10) {
         setError("This design already has the maximum of 10 image uploads.");
         return;
@@ -474,7 +488,23 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
       img.hhNatW = img.width;
       uploads.current.push(file);
       img.hhUpload = (saved?.uploadCount ?? 0) + uploads.current.length - 1;
-      placeCentered(img, 0.9);
+      if (issue) {
+        const old = issue.layer;
+        const center = old.getCenterPoint();
+        const index = canvas.getObjects().indexOf(old);
+        img.hhArt = true;
+        img.set({ originX: "center", originY: "center", angle: old.angle, flipX: old.flipX, flipY: old.flipY });
+        img.scale(Math.min(old.getScaledWidth() / img.width, old.getScaledHeight() / img.height));
+        img.setPositionByOrigin(center, "center", "center");
+        canvas.remove(old);
+        canvas.insertAt(index, img);
+        img.setCoords();
+        if (activeSide.current === targetSide) canvas.setActiveObject(img);
+        histories.current[targetSide]?.commit();
+        evaluate(targetSide);
+      } else {
+        placeCentered(img, 0.75);
+      }
     } catch {
       setError("We couldn't read that image. Try another file.");
     }
@@ -638,27 +668,93 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
   const colorName = colorOption?.name;
   const curArea = area(side);
 
+  function selectIssue(issue: PrintIssue) {
+    const canvas = canvases.current[issue.side];
+    selectSide(issue.side);
+    canvas.setActiveObject(issue.layer);
+    setSelected(issue.layer);
+    canvas.requestRenderAll();
+    setError(null);
+  }
+
+  function fixIssue(issue: PrintIssue, action: "fit" | "shrink") {
+    selectIssue(issue);
+    const { layer } = issue;
+    const center = layer.getCenterPoint();
+    if (action === "shrink" && issue.dpi !== null) {
+      const factor = Math.min(1, issue.dpi / (LOW_DPI_WARN + 1));
+      layer.set({ scaleX: layer.scaleX * factor, scaleY: layer.scaleY * factor });
+    } else {
+      const r = product.printAreas.find(a => a.side === issue.side)!.rect;
+      center.setXY(r.x + r.w / 2, r.y + r.h / 2);
+      if (!tee) {
+        const bounds = layer.getBoundingRect();
+        const factor = Math.min(1, r.w / bounds.width, r.h / bounds.height);
+        layer.set({ scaleX: layer.scaleX * factor, scaleY: layer.scaleY * factor });
+      }
+    }
+    layer.setPositionByOrigin(center, "center", "center");
+    layer.setCoords();
+    histories.current[issue.side]?.commit();
+    evaluate(issue.side);
+  }
+
   const printChecks = (
         <div className="space-y-2" aria-live="polite">
-          {anyOut && <p className="rounded-xl bg-danger-container p-3 text-sm text-danger"><b>Outside print area.</b> {tee ? "Move the centre of each layer onto the shirt." : "Move or resize your design into the dashed box."}</p>}
-          {blockingDpi && <p className="rounded-xl bg-danger-container p-3 text-sm text-danger"><b>Image too small to print sharply</b> ({minDpi} DPI). Make it smaller or upload a bigger image.</p>}
-          {!blockingDpi && lowDpi && <p className="rounded-xl bg-warning-container p-3 text-sm text-warning"><b>Image may print slightly blurry</b> ({minDpi} DPI). You can continue — our team will check it and contact you if needed.</p>}
+          {areas.flatMap(a => sides[a.side].issues.map((issue, index) => {
+            const dpi = issue.dpi === null ? null : Math.round(issue.dpi);
+            const blurry = dpi !== null && dpi < LOW_DPI_WARN;
+            const blocked = issue.outside || (dpi !== null && dpi < LOW_DPI_BLOCK);
+            return <div key={a.side + index} role="group" aria-label={`${a.label} · ${issue.label}`} className={`space-y-2 rounded-xl p-3 text-sm ${blocked ? "bg-danger-container text-danger" : "bg-warning-container text-warning"}`}>
+              <p className="break-words font-semibold">{a.label} · {issue.label}</p>
+              {issue.outside && <p>Outside the print area.</p>}
+              {blurry && <p>{dpi < LOW_DPI_BLOCK ? "Too small to print at this size." : "May print blurry at this size."} ({dpi} DPI)</p>}
+              <div className="flex flex-wrap gap-2">
+                {issue.outside && <button className="btn-ghost btn-sm" onClick={() => fixIssue(issue, "fit")}>Move into print area</button>}
+                {blurry && <>
+                  <button className="btn-ghost btn-sm" onClick={() => fixIssue(issue, "shrink")}>Make smaller</button>
+                  <label className="btn-ghost btn-sm cursor-pointer focus-within:ring-2">Replace image
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
+                      onClick={() => selectIssue(issue)} onChange={e => { onFile(e.target.files?.[0], issue); e.target.value = ""; }} />
+                  </label>
+                </>}
+              </div>
+            </div>;
+          }))}
           {decorated.length > 0 && !anyOut && !lowDpi && !blockingDpi && <p className="rounded-xl bg-success-container p-3 text-sm font-semibold text-success"><Icon name="check" size={17} /> {tee ? "Artwork is on the shirt" : "Artwork fits the print area"}</p>}
           {error && <p role="alert" className="rounded-xl bg-danger-container p-3 text-sm text-danger">{error}</p>}
         </div>
   );
 
+  const quickTools = <section aria-label="Add and place artwork" className="mb-3 space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn-primary px-4 py-2" disabled={!ready} onClick={addText}>Add text</button>
+      <label className="btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-primary">
+        Upload image
+        <input type="file" disabled={!ready} accept="image/png,image/jpeg,image/webp" className="sr-only"
+          onChange={e => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      <button type="button" className="btn-ghost btn-sm ml-auto" disabled={!history?.canUndo} onClick={() => stepHistory(-1)}>Undo</button>
+    </div>
+    {isText && sel && <label className="block text-sm font-medium">Your text
+      <input ref={textField} className="input mt-1 w-full" aria-label="Text" value={sel.text ?? ""}
+        onChange={e => mutate(o => o.set("text", e.target.value))} />
+    </label>}
+    {sel && <div role="group" aria-label="Artwork placement" className="flex flex-wrap gap-1.5">
+      {kind === "tee" && <>
+        <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeAtChest(o, false))}>{side === "front" ? "Centre chest" : "Upper back"}</button>
+        {side === "front" && <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeAtChest(o, true))}>Left chest</button>}
+        <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeOnSleeve(o, 1))}>Left sleeve</button>
+        <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeOnSleeve(o, -1))}>Right sleeve</button>
+      </>}
+      {kind === "mug" && <>
+        <button className="btn-ghost btn-sm" onClick={centerSelected}>Centre on mug</button>
+        <button className="btn-ghost btn-sm" onClick={fitSelected}>Fit to print area</button>
+      </>}
+    </div>}
+  </section>;
+
   const artworkTools = <section aria-label="Artwork tools">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold">{curArea.label} artwork</h2>
-              <p className="text-xs text-slate">{tee ? "Place artwork across the body and sleeves. The fabric edge trims the print." : `${curArea.widthCm} × ${curArea.heightCm} cm print area`}</p>
-            </div>
-            <div className="flex gap-1" aria-label="Artwork history">
-              <button type="button" className="btn-ghost btn-sm" disabled={!history?.canUndo} onClick={() => stepHistory(-1)}>Undo</button>
-              <button type="button" className="btn-ghost btn-sm" disabled={!history?.canRedo} onClick={() => stepHistory(1)}>Redo</button>
-            </div>
-          </div>
           <div className="mb-3 flex flex-wrap items-center gap-x-2 text-xs text-slate">
             <span role="status">{offline ? "Offline. " : ""}{ready ? draftMessages[draftStatus] : "Loading design…"}</span>
             {draftStatus === "failed" && <button type="button" className="font-semibold text-primary underline" onClick={() => autosave.current?.changed()}>Retry save</button>}
@@ -671,14 +767,9 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
               }}>Discard draft</button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <label className="btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-primary">
-              Upload image
-              <input type="file" disabled={!ready} accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
-            </label>
-            <button className="btn-ghost py-3" disabled={!ready} onClick={addText}>Add text</button>
-          </div>
-        {layers.length > 0 && (
+        {layers.length > 0 && <details className="rounded-xl border border-line p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Fine-tune</summary>
+          <button type="button" className="btn-ghost btn-sm mt-2" disabled={!history?.canRedo} onClick={() => stepHistory(1)}>Redo</button>
           <label className="mt-3 block text-sm font-medium">Layer
             <select aria-label="Artwork layer" className="input mt-1 w-full" value={sel ? layers.indexOf(sel) : ""}
               onChange={e => { const layer = layers[Number(e.target.value)]; current().setActiveObject(layer); current().requestRenderAll(); setSelected(layer); }}>
@@ -686,7 +777,6 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
               {layers.map((o, index) => <option key={index} value={index}>{index + 1}. {o.text?.trim() || (o.type === "image" ? "Uploaded image" : "Text")}</option>).reverse()}
             </select>
           </label>
-        )}
         {/* Selected object controls (keyboard / non-drag alternatives) */}
         {sel && (
           <div className="mt-4 border-t border-line pt-4">
@@ -709,12 +799,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
                 <button className="btn-ghost btn-sm" disabled={sel === layers.at(-1)} onClick={() => mutate(o => { current().bringObjectForward(o); })}>Raise layer</button>
                 <button className="btn-ghost btn-sm" disabled={sel === layers[0]} onClick={() => mutate(o => { current().sendObjectBackwards(o); })}>Lower layer</button>
               </>}
-              {kind === "tee" && <>
-                <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeAtChest(o, false))}>{side === "front" ? "Centre chest" : "Upper back"}</button>
-                {side === "front" && <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeAtChest(o, true))}>Left chest</button>}
-                <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeOnSleeve(o, 1))}>Left sleeve</button>
-                <button className="btn-ghost btn-sm" onClick={() => mutate(o => placeOnSleeve(o, -1))}>Right sleeve</button>
-              </>}
+
             </div>
             {kind === "tee" && previewMode === "preview" && (
               <label className="mt-3 block text-sm text-slate">Drag on shirt
@@ -736,8 +821,6 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
             </div>
             {isText && (
               <div className="mt-4 grid gap-3">
-                <input className="input" aria-label="Text" value={(sel as unknown as { text: string }).text}
-                  onChange={(e) => mutate((o) => (o as unknown as { set: (k: string, v: string) => void }).set("text", e.target.value || " "))} />
                 <div className="flex flex-wrap gap-2">
                   {FONTS.map((f) => (
                     <button key={f.value} onClick={() => mutate((o) => o.set({ fontFamily: f.value } as never))}
@@ -759,6 +842,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
             )}
           </div>
         )}
+        </details>}
         {toolHost && <div className="mt-3">{printChecks}</div>}
     </section>;
 
@@ -797,6 +881,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
           </div>
         )}
         </div>
+        {!toolHost && quickTools}
         <div className={kind === "mug" ? "min-w-0 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3" : "min-w-0"}>
           <div className={kind && previewMode === "preview" ? (kind === "mug" ? "hidden lg:block" : "hidden") : undefined}>
 
@@ -826,7 +911,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
       </section>
 
       <aside className="card space-y-4 p-4 sm:p-[22px]" aria-label="Product options">
-        {toolHost ? createPortal(artworkTools, toolHost) : artworkTools}
+        {toolHost ? createPortal(<>{quickTools}{artworkTools}</>, toolHost) : artworkTools}
         <h2 className="border-t border-line pt-4 text-[23px] font-semibold">{product.name}</h2>
         <div className="space-y-4">
           <div>

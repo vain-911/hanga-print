@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PrintPreviews } from "./PrintPreviews";
 import { getCart, readCartId } from "@/lib/data";
 import { rwf } from "@/lib/format";
 import { Icon } from "@/components/Icon";
@@ -34,16 +35,17 @@ export default async function CartPage() {
             {lines.map((line) => (
               <li key={line.id} className="card space-y-4 p-5">
                 <div className="flex items-center gap-3 sm:gap-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/media/design/${line.designId}`} alt={`${line.productName} design`} className="h-[86px] w-[86px] shrink-0 rounded-xl bg-stock object-cover sm:h-[130px] sm:w-[130px]" />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="text-lg font-semibold sm:text-[22px]">{line.productName}</p>
-                    <p className="text-sm text-slate">{line.colorName}{line.size ? ` · ${line.size}` : ""} · {line.lines.map((part) => part.label).join(", ")}</p>
+                    <p className="text-sm text-slate">{line.colorName}{line.size ? ` · ${line.size}` : ""}</p>
+                    {line.lines.map((part, index) =>
+                      <p className="text-sm text-slate" key={part.label}>{part.label} {index > 0 && "+"}{rwf(part.amount)} per item</p>)}
                     <p className="tabular font-semibold text-primary sm:text-[19px]">{rwf(line.lineTotal)}</p>
                     {!line.available && <p className="text-sm font-medium text-danger">This item is no longer available. Remove it to continue.</p>}
                     {line.flags.includes("LOW_RESOLUTION") && <p className="text-sm text-warning">Image resolution is low. We’ll check it before printing.</p>}
                   </div>
                 </div>
+                <PrintPreviews designId={line.designId} productName={line.productName} faces={line.previewSides} />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {line.available && <Link href={`/studio/${line.slug}?edit=${encodeURIComponent(line.id)}`} className="btn-ghost">Edit design</Link>}

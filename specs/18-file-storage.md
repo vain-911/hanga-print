@@ -21,8 +21,9 @@ The bucket is created by the initial migration with `public = false`. The app re
 5. Files are delivered only through authorised routes:
    - **Design preview** (`/api/media/design/[id]`): the cart owner, the customer who ordered it, anyone holding the order link token, or an admin.
    - **Proof image** (`/api/media/proof/[id]`): the order's customer (session or token) or an admin.
-   - **Anything else** (print files, originals, QC photos): admin only via `/api/admin/file`.
-6. Responses use `Cache-Control: private`; admin downloads use `no-store`.
+   - **Original for cart editing** (`/api/media/design/[id]?upload=<index>`): the current cart must still contain a line for that design. An order token alone does not grant access to an original.
+   - **Operator downloads** (print files, originals, QC photos): admin only via `/api/admin/file`.
+6. Customer design previews and admin downloads use private, non-cacheable responses. Finalized previews authorize against the owning order or its private token. The cart cookie grants access to active cart items only.
 
 ## Acceptance criteria
 - A direct request to the storage bucket URL without credentials fails.

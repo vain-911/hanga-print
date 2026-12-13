@@ -65,7 +65,8 @@ export function nextAfterQcPass(o: OrderLike): OrderStatus {
 export function customerStatus(o: Pick<OrderLike, "status" | "proofStatus">): { label: string; tone: "neutral" | "info" | "warn" | "success" | "danger"; step: number } {
   if (o.status === "CANCELLED") return { label: "Cancelled", tone: "danger", step: -1 };
   if (o.status === "PENDING_PAYMENT") return { label: "Awaiting payment", tone: "warn", step: 0 };
-  if (proofOpen(o)) return { label: "Action needed: approve your proof", tone: "warn", step: 1 };
+  if (o.proofStatus === "REQUESTED") return { label: "Action needed: review your proof", tone: "warn", step: 1 };
+  if (o.proofStatus === "CHANGES_REQUESTED") return { label: "Waiting for an updated proof", tone: "info", step: 1 };
   switch (o.status as OrderStatus) {
     case "PAID": return { label: "Order confirmed", tone: "info", step: 1 };
     case "IN_PRODUCTION": return { label: "Printing", tone: "info", step: 2 };

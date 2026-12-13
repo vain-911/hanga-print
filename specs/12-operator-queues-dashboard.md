@@ -28,8 +28,8 @@ Completed orders and cancelled orders with nothing owed belong to no queue.
 - Order in production past the partner due date.
 
 ## Requirements
-1. **Overview page:** a card per working queue (review, route, print, proofs, production, QC, out/ready, refund) with its count linking to the filtered list, a list of orders needing attention (overdue hints), plus KPIs for the current month: paid orders, net revenue, product margin (subtotal minus agreed partner cost on routed orders), and new group quote requests.
-2. **Orders list:** the latest 500 orders, newest first, with status badge, proof badge, flags, total and age; filter by queue; completed and closed orders hidden unless "all" is chosen.
+1. **Overview page:** a card per working queue (review, route, print, proofs, production, QC, out/ready, refund) with its count linking to the filtered list, a list of orders needing attention (overdue hints), plus paid-order count, net captured revenue and product margin for orders created since the start of the UTC month. Margin is shown as a percentage of subtotal across paid orders with a recorded partner cost. The new group quote count includes all requests still marked NEW, regardless of month.
+2. **Orders list:** the latest 500 orders, newest first, with job reference, items, status, proof and flags, workshop, Kigali due time, and next action. Filter by queue or search by order reference, customer name, or phone number. Search respects the active queue filter. Completed and closed orders are hidden unless **All incl. completed** is selected.
 3. Cards appear in workflow order, starting with items needing review. Awaiting-payment orders are reachable from the orders list.
 4. On phones and tablets, the console uses bottom tabs for Overview, Production, Partners, and More. More contains group quotes, products and prices, settings, and sign-out. Overview shows follow-ups and work queues before monthly metrics. The production queue and partner directory show stacked records with their primary action inside each record. The desktop console keeps the sidebar and tables.
 
@@ -37,6 +37,7 @@ Completed orders and cancelled orders with nothing owed belong to no queue.
 - A newly paid order shows in **Ready to route** within one page load.
 - Assigning a partner moves it to **Ready to print**; opening a proof moves it to **Proofs**.
 - A duplicate payment appears under **Refund needed**.
+- Searching within a queue shows only matching jobs from that queue. If no jobs match, the page shows an empty state.
 
 ## Not in MVP
-Search by phone/name, CSV export, date-range reports, SLA charts.
+CSV export, date-range reports, SLA charts.

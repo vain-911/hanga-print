@@ -226,7 +226,7 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
               {saveError && <p role="alert" className="text-xs text-danger">{saveError}</p>}
             </>
           )}
-          <p className={`text-xs text-slate ${expanded && editing ? "hidden sm:block" : ""}`}>{dragMode === "move" ? "Drag artwork to move it." : dragMode === "resize" ? "Drag artwork right to enlarge or left to shrink." : "Drag artwork left or right to turn it."} Drag elsewhere to rotate the product. Scroll or pinch to zoom.</p>
+          <p className={`text-xs text-slate ${expanded && editing ? "hidden sm:block" : ""}`}>{dragMode === "move" ? "Drag your design to move it." : dragMode === "resize" ? "Drag artwork right to enlarge or left to shrink." : "Drag artwork left or right to turn it."} Drag the product to rotate it.</p>
         </div>
       )}
     </>

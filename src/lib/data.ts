@@ -26,6 +26,9 @@ const CART_COOKIE = "hh_cart";
 export async function readCartId() {
   return (await cookies()).get(CART_COOKIE)?.value ?? null;
 }
+export async function clearCartCookie() {
+  (await cookies()).delete(CART_COOKIE);
+}
 /** Only callable from route handlers / server actions (sets a cookie). */
 export async function ensureCartId() {
   const jar = await cookies();
@@ -44,16 +47,16 @@ export type CartLine = {
   id: string; productId: string; productName: string; slug: string; designId: string;
   color: string; colorName: string; size: string | null; quantity: number;
   unit: number; lines: { label: string; amount: number }[]; lineTotal: number;
-  flags: string[]; available: boolean;
+  flags: string[]; available: boolean; previewSides: { side: string; label: string }[];
 };
 
 /** Cart with authoritative server-side prices. */
-export async function getCart(cartId: string | null): Promise<CartLine[]> {
+export async function getCart(cartId: string | null, reader: Pick<typeof db, "select"> = db): Promise<CartLine[]> {
   if (!cartId) return [];
-  const items = await db.select().from(t.cartItems).where(eq(t.cartItems.cartId, cartId)).orderBy(asc(t.cartItems.createdAt));
+  const items = await reader.select().from(t.cartItems).where(eq(t.cartItems.cartId, cartId)).orderBy(asc(t.cartItems.createdAt));
   if (!items.length) return [];
-  const prods = await db.select().from(t.products).where(inArray(t.products.id, [...new Set(items.map((i) => i.productId))]));
-  const designs = await db.select().from(t.designs).where(inArray(t.designs.id, items.map((i) => i.designId)));
+  const prods = await reader.select().from(t.products).where(inArray(t.products.id, [...new Set(items.map((i) => i.productId))]));
+  const designs = await reader.select().from(t.designs).where(inArray(t.designs.id, items.map((i) => i.designId)));
   return items.map((i) => {
     const p = prods.find((x) => x.id === i.productId)!;
     const d = designs.find((x) => x.id === i.designId)!;
@@ -67,6 +70,7 @@ export async function getCart(cartId: string | null): Promise<CartLine[]> {
       color: i.color, colorName: p.colors.find((c) => c.key === i.color)?.name ?? i.color,
       size: i.size, quantity: i.quantity, unit: price.unit, lines: price.lines,
       lineTotal: price.unit * i.quantity, flags, available,
+      previewSides: decorated.map(side => ({ side, label: p.printAreas.find(area => area.side === side)?.label ?? side })),
     };
   });
 }
@@ -79,10 +83,19 @@ export async function cartCount() {
 }
 
 export async function designBelongsToViewer(designId: string, cartId: string | null, customerId: string | null) {
-  const d = (await db.select().from(t.designs).where(eq(t.designs.id, designId)))[0];
-  if (!d) return null;
-  if (cartId && d.cartId === cartId) return d;
-  if (customerId && d.customerId === customerId) return d;
+  if (cartId) {
+    const [cart] = await db.select({ design: t.designs }).from(t.cartItems)
+      .innerJoin(t.designs, eq(t.designs.id, t.cartItems.designId))
+      .where(and(eq(t.cartItems.cartId, cartId), eq(t.designs.cartId, cartId), eq(t.designs.id, designId))).limit(1);
+    if (cart) return cart.design;
+  }
+  if (customerId) {
+    const [ordered] = await db.select({ design: t.designs }).from(t.orderItems)
+      .innerJoin(t.orders, eq(t.orders.id, t.orderItems.orderId))
+      .innerJoin(t.designs, eq(t.designs.id, t.orderItems.designId))
+      .where(and(eq(t.orders.customerId, customerId), eq(t.designs.id, designId))).limit(1);
+    if (ordered) return ordered.design;
+  }
   return null;
 }
 

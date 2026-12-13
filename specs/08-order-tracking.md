@@ -8,9 +8,9 @@ Let customers follow an order without calling support, using one simple status i
 ## Access
 A customer can open an order if **either**:
 - they hold the order's private link `/orders/[id]?t=<accessToken>` (sent by SMS after payment; compared in constant time), or
-- they have a verified phone session (guest or enrolled account) and the order belongs to them.
+- they have an authenticated customer account session and the order belongs to them.
 
-Customers can reach their own order history after phone verification. An account can be set up separately (21). Anyone else gets a 404. Tokens are random and unguessable; order ids alone give no access.
+Account holders can sign in with a password to see their order history. Guests use the private order link or contact support to recover a lost link. Anyone else gets a 404. Tokens are random and unguessable; order ids alone give no access.
 
 ## What the customer sees
 1. **One status line and a 5-step progress bar:** Paid → Confirmed → Printing & QC → On its way → Delivered.
@@ -24,7 +24,8 @@ Customers can reach their own order history after phone verification. An account
 |---|---|
 | `PENDING_PAYMENT` | Awaiting payment |
 | `PAID` | Order confirmed |
-| Proof requested or changes requested | Action needed: approve your proof |
+| Proof requested | Action needed: review your proof |
+| Proof changes requested | Waiting for an updated proof |
 | `IN_PRODUCTION`, `QC` | Printing / Quality check |
 | `READY_FOR_PICKUP` | Ready for pickup |
 | `OUT_FOR_DELIVERY` | Out for delivery |

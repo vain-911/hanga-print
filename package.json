@@ -11,7 +11,8 @@
     "setup": "node --import tsx src/db/setup.ts",
     "test": "vitest run",
     "test:e2e": "node scripts/sandbox-order.mjs",
-    "db:generate": "drizzle-kit generate --dialect postgresql --schema ./src/db/schema.ts --out ./drizzle"
+    "db:generate": "drizzle-kit generate --dialect postgresql --schema ./src/db/schema.ts --out ./drizzle",
+    "check:specs": "node scripts/check-specs.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

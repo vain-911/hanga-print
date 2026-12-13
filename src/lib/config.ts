@@ -14,4 +14,6 @@ export const PROOF_OVERDUE_HOURS = 48;
 export const MAX_QTY_PER_LINE = 24; // bigger orders go through bulk quotes
 export const KIGALI_DISTRICTS = ["Gasabo", "Kicukiro", "Nyarugenge"] as const;
 export const APP_URL = process.env.APP_URL || "http://localhost:3000";
-export const DEV_SHOW_OTP = process.env.DEV_SHOW_OTP !== "false" && (process.env.SMS_PROVIDER || "console") === "console";
+export const LOCAL_SMS_SANDBOX = !process.env.DATABASE_URL && !process.env.VERCEL &&
+  APP_URL.startsWith("http://") && (process.env.SMS_PROVIDER || "console") === "console";
+export const DEV_SHOW_OTP = LOCAL_SMS_SANDBOX && process.env.DEV_SHOW_OTP === "true";

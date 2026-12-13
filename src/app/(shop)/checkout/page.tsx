@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { getCart, getSetting, readCartId } from "@/lib/data";
-import { getCustomerSession } from "@/lib/session";
+import { getCheckoutSession } from "@/lib/session";
+import { newToken } from "@/lib/ids";
 import { isSandbox } from "@/lib/payments";
 import { displayPhone } from "@/lib/phone";
 import { CheckoutForm } from "./CheckoutForm";
@@ -12,10 +13,11 @@ import { CheckoutForm } from "./CheckoutForm";
 export const metadata = { title: "Checkout" };
 
 export default async function CheckoutPage() {
-  const lines = await getCart(await readCartId());
+  const cartId = await readCartId();
+  const lines = await getCart(cartId);
   if (!lines.length) redirect("/cart");
-  const session = await getCustomerSession();
-  const customer = session ? (await db.select().from(t.customers).where(eq(t.customers.id, session.cid)))[0] : null;
+  const session = await getCheckoutSession(cartId);
+  const customer = session?.scope === "account" ? (await db.select({ name: t.customers.name }).from(t.customers).where(eq(t.customers.id, session.cid)))[0] : null;
   return (
     <div className="customer-flow">
       <nav className="mb-3 flex items-center gap-2 text-sm text-slate" aria-label="Checkout progress">
@@ -24,9 +26,10 @@ export default async function CheckoutPage() {
       </nav>
       <header className="mb-5 space-y-2">
         <h1 className="h-display">Checkout</h1>
-        <p className="text-slate">Verify your phone, confirm your print and pay with Mobile Money. A customer account is optional.</p>
+        <p className="text-slate">Confirm your print and pay with Mobile Money. You can check out as a guest.</p>
       </header>
       <CheckoutForm
+        idempotencyKey={newToken()}
         items={lines.map(({ designId, productName, colorName, size, quantity }) => ({ designId, productName, colorName, size, quantity }))}
         verifiedPhone={session ? displayPhone(session.phone) : null}
         defaultName={customer?.name ?? ""}

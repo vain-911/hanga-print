@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, t } from "@/db";
 import { getCart, getSetting, readCartId } from "@/lib/data";
-import { getCustomerSession } from "@/lib/session";
+import { getCheckoutSession } from "@/lib/session";
 import { newId, newToken } from "@/lib/ids";
 import { orderTotals } from "@/lib/pricing";
 import { KIGALI_DISTRICTS, POLICY_VERSION } from "@/lib/config";
@@ -22,7 +23,8 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
-  const session = await getCustomerSession();
+  const cartId = await readCartId();
+  const session = await getCheckoutSession(cartId);
   if (!session) return NextResponse.json({ error: "Please verify your phone number first." }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Please complete all required fields and approvals." }, { status: 400 });
@@ -31,53 +33,68 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Add your Kigali delivery address." }, { status: 400 });
   }
 
-  // Idempotency: the same key always returns the same order.
-  const existing = (await db.select().from(t.orders).where(eq(t.orders.idempotencyKey, b.idempotencyKey)))[0];
-  if (existing) {
-    if (existing.customerId !== session.cid) return NextResponse.json({ error: "Conflict" }, { status: 409 });
-    return NextResponse.json({ orderId: existing.id, next: `/pay/${existing.id}?t=${existing.accessToken}` });
-  }
-
-  const cartId = await readCartId();
-  const lines = await getCart(cartId);
-  if (!lines.length) return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
-  if (lines.some((l) => !l.available)) return NextResponse.json({ error: "Some items are no longer available. Please review your cart." }, { status: 400 });
-
+  const idempotencyKey = session.scope === "checkout"
+    ? createHash("sha256").update(`guest:${session.cartId}:${b.idempotencyKey}`).digest("hex")
+    : b.idempotencyKey;
   const deliveryFee = b.fulfillment === "DELIVERY" ? await getSetting<number>("deliveryFee", 2000) : 0;
-  const totals = orderTotals(lines.map((l) => ({ unit: l.unit, quantity: l.quantity })), deliveryFee);
-  const flags = [...new Set(lines.flatMap((l) => l.flags))];
-  const orderId = newId("ord");
-  const accessToken = newToken();
 
-  await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    // Serializing by request key makes a concurrent retry return the committed order.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${idempotencyKey}))`);
+    const [existing] = await tx.select().from(t.orders).where(eq(t.orders.idempotencyKey, idempotencyKey)).limit(1);
+    if (existing) {
+      return existing.customerId === session.cid ? { order: existing, created: false } : { error: "Conflict", status: 409 };
+    }
+    if (!cartId) return { error: "Your cart is empty.", status: 400 };
+
+    await tx.select({ id: t.carts.id }).from(t.carts).where(eq(t.carts.id, cartId)).for("update");
+    await tx.select({ id: t.cartItems.id }).from(t.cartItems).where(eq(t.cartItems.cartId, cartId)).for("update");
+    const lines = await getCart(cartId, tx);
+    if (!lines.length) return { error: "Your cart is empty.", status: 400 };
+    if (lines.some((line) => !line.available)) return { error: "Some items are no longer available. Please review your cart.", status: 400 };
+
+    const designIds = lines.map((line) => line.designId);
+    const [linked] = await tx.select({ id: t.orderItems.id }).from(t.orderItems)
+      .where(inArray(t.orderItems.designId, designIds)).limit(1);
+    const activeDesigns = await tx.select({ id: t.designs.id }).from(t.designs)
+      .where(and(eq(t.designs.cartId, cartId), inArray(t.designs.id, designIds),
+        or(isNull(t.designs.customerId), eq(t.designs.customerId, session.cid)))).for("update");
+    if (linked || activeDesigns.length !== new Set(designIds).size) {
+      return { error: "A design was already ordered or no longer belongs to this checkout. Review your cart before trying again.", status: 409 };
+    }
+
+    const totals = orderTotals(lines.map((line) => ({ unit: line.unit, quantity: line.quantity })), deliveryFee);
+    const orderId = newId("ord");
+    const accessToken = newToken();
     await tx.update(t.customers).set({ name: b.name }).where(and(
       eq(t.customers.id, session.cid), isNull(t.customers.accountCreatedAt),
     ));
-    await tx.insert(t.orders).values({
+    const [order] = await tx.insert(t.orders).values({
       id: orderId, customerId: session.cid, customerName: b.name, phone: session.phone, status: "PENDING_PAYMENT",
       fulfillment: b.fulfillment, district: b.fulfillment === "DELIVERY" ? b.district : null,
       addressLine: b.fulfillment === "DELIVERY" ? b.addressLine : null, addressNotes: b.addressNotes || null,
-      subtotal: totals.subtotal, deliveryFee: totals.deliveryFee, total: totals.total, flags,
-      printAsShownAccepted: true, policyVersion: POLICY_VERSION, accessToken, idempotencyKey: b.idempotencyKey,
-    });
-    for (const l of lines) {
-      await tx.insert(t.orderItems).values({
-        id: newId("oi"), orderId, productId: l.productId, productName: l.productName, designId: l.designId,
-        color: l.color, colorName: l.colorName, size: l.size, quantity: l.quantity, unitPrice: l.unit,
-        lineTotal: l.lineTotal, priceBreakdown: l.lines,
-      });
-      await tx.update(t.designs).set({ customerId: session.cid }).where(eq(t.designs.id, l.designId));
-    }
+      subtotal: totals.subtotal, deliveryFee: totals.deliveryFee, total: totals.total,
+      flags: [...new Set(lines.flatMap((line) => line.flags))],
+      printAsShownAccepted: true, policyVersion: POLICY_VERSION, accessToken, idempotencyKey,
+    }).returning();
+    await tx.insert(t.orderItems).values(lines.map((line) => ({
+      id: newId("oi"), orderId, productId: line.productId, productName: line.productName, designId: line.designId,
+      color: line.color, colorName: line.colorName, size: line.size, quantity: line.quantity, unitPrice: line.unit,
+      lineTotal: line.lineTotal, priceBreakdown: line.lines,
+    })));
+    await tx.update(t.designs).set({ customerId: session.cid, cartId: null }).where(inArray(t.designs.id, designIds));
     await tx.insert(t.orderEvents).values({ id: newId("evt"), orderId, type: "created", message: "Order placed. Customer approved the design as shown.", actor: "customer", visibleToCustomer: true });
-    if (cartId) await tx.delete(t.cartItems).where(and(eq(t.cartItems.cartId, cartId)));
+    await tx.delete(t.cartItems).where(eq(t.cartItems.cartId, cartId));
+    return { order, created: true };
   });
 
-  if (!b.deferPayment) {
+  if (!result.order) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (result.created && !b.deferPayment) {
     try {
-      await startPayment(orderId);
-    } catch (e) {
-      console.error("payment init failed", e);
+      await startPayment(result.order.id);
+    } catch (error) {
+      console.error("payment init failed", error);
     }
   }
-  return NextResponse.json({ orderId, next: `/pay/${orderId}?t=${accessToken}` });
+  return NextResponse.json({ orderId: result.order.id, next: `/pay/${result.order.id}?t=${result.order.accessToken}` });
 }

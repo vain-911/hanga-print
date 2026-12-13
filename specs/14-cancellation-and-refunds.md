@@ -21,6 +21,10 @@ Handle the unhappy paths cleanly: customers who cancel, double payments, late pa
 ### Refund queue
 Orders appear under **Refund needed** when they are cancelled with money still owed, or flagged `DUPLICATE_PAYMENT` / `PAID_AFTER_CANCEL`. They leave the queue once refunded.
 
+## Known implementation gaps
+
+**REFUND-01** A first capture after cancellation must be refundable. The callback records the amount and flags the order, but leaves its old payment status in place. The refund action can therefore refuse the operator. **REFUND-02** Refunding a duplicate capture must clear the refund queue while preserving the legitimate sale. The queue currently compares all captured money with all refunds. Verify both cases under HP-06 in the [development roadmap](../docs/DEVELOPMENT_ROADMAP.md).
+
 ## Acceptance criteria
 - Refunding more than the remaining captured amount is refused.
 - Two partial refunds adding up to the total end in `REFUNDED`.

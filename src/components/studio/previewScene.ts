@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { PrintArea } from "@/db/schema";
 import { createMugModel } from "./mugScene";
+import { createTeeLighting } from "./teeLighting";
 import { createTeeModel } from "./teeModel";
 import { teeBackdrops, type TeeBackdrop } from "./teeBackdrop";
 
@@ -59,11 +60,9 @@ export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProdu
       if (turn) render();
     });
   };
-  if (kind === "tee") {
-    // Neutral sky and bounce keep both print faces readable as the customer orbits.
-    const softbox = new HemisphereLight(0xffffff, 0xbababa, 3.8);
-    softbox.position.set(-0.65, 1, 0.12);
-    scene.add(softbox);
+  const environment = kind === "tee" ? createTeeLighting(renderer) : undefined;
+  if (environment) {
+    scene.environment = environment.texture;
   } else {
     const key = new DirectionalLight("#fff7eb", 2.5);
     key.position.set(-6, 9, 8);
@@ -168,7 +167,9 @@ export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProdu
   const shadowTexture = new CanvasTexture(shadowCanvas);
   shadowTexture.colorSpace = SRGBColorSpace;
   const [shadowWidth, shadowDepth, shadowX, shadowY] = stage.shadow;
-  const shadow = new Mesh(new PlaneGeometry(shadowWidth, shadowDepth), new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }));
+  const shadow = new Mesh(new PlaneGeometry(shadowWidth, shadowDepth), new MeshBasicMaterial({
+    map: shadowTexture, transparent: true, opacity: kind === "tee" ? 0.66 : 1, depthWrite: false,
+  }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(shadowX, shadowY, 0);
   scene.add(shadow);
@@ -300,6 +301,7 @@ export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProdu
         material.dispose();
       });
       textures.forEach(texture => texture.dispose());
+      environment?.dispose();
       renderer.dispose();
     },
   };

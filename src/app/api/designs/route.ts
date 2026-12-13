@@ -81,6 +81,7 @@ export async function POST(req: Request) {
     const designId = newId("dsn");
     const values = { designId, color: d.color, size: d.size, quantity: d.quantity };
     const saved = await db.transaction(async (tx) => {
+      await tx.select({ id: t.carts.id }).from(t.carts).where(eq(t.carts.id, ownerCart)).for("update");
       if (editTarget) {
         const current = await tx.select({ id: t.cartItems.id }).from(t.cartItems).where(editTarget).for("update");
         if (!current.length) return false;

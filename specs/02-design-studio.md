@@ -16,17 +16,23 @@ The core of the product: customers customise a T-shirt or mug in the browser, se
 8. **Add to cart** is blocked with a clear message when there is no artwork, when the centre of a tee layer leaves the fabric or mug artwork leaves its print rectangle, or when resolution is below the block threshold (see 03).
 9. On success the design is saved and a cart item created, then the customer lands on `/cart`.
 
+## Live 3D preview
+
+The Fabric editor owns the artwork on each face. The Three.js preview uses that same artwork for viewing and editing. Drag a design to move it along the product surface, drag bare product to orbit, and use zoom to inspect it. Resize and rotation tools act on the selected artwork. If 3D is unavailable, the customer can open the flat editor and continue the design.
+
+The mug wraps its single print face around the cylinder. The tee maps its front and back across the torso, sleeves and collar under fixed studio lighting. Its full-screen viewer adds camera angles, a print guide, spin, background selection and a downloadable preview. The print files used for production are defined in [artwork checks and print files](03-artwork-checks-and-print-files.md).
+
 ## Saved design
 A design stores per side: the Fabric canvas JSON, the exported print file key, the mockup preview key, a `hasArtwork` flag and the lowest effective DPI. It also stores the original uploads and the computed `checks` (`outOfBounds`, `lowResolution`, `minDpi`).
 
-## Implementation steps for local draft recovery
+## Local draft recovery
 
 1. Reuse the editable artwork JSON for each print side. Store original local image files in IndexedDB alongside the draft, with stable upload indices for duplicates and cart edits.
 2. Checkpoint changes to layers and product options. Restore the draft before enabling editing. Give each product a new-design draft and each cart-item revision a separate edit draft.
 3. Report local save status, preserve drafts when the network or checkout fails, and clear the matching draft after successful submission. A stale browser tab must not overwrite another tab’s newer work.
 4. Verify immediate refresh, offline edits followed by reconnection, image restoration, product isolation, and successful cart save and cleanup.
 
-Drafts belong to this browser profile. Reopening the server-rendered studio requires connectivity. The checkout API remains the point where a design is saved to the server.
+Drafts belong to this browser profile. Reopening the server-rendered studio requires connectivity. Adding to cart or saving an edited cart item submits the design to the server through `POST /api/designs`.
 
 ## Validation on the server (`POST /api/designs`)
 - Product exists and is active; colour is one of the product's colours; size is valid for the product (and absent for products without sizes).
@@ -36,6 +42,10 @@ Drafts belong to this browser profile. Reopening the server-rendered studio requ
 - Each side must exist on the product.
 
 ## Acceptance criteria
+- **STUDIO-01** On tee and mug, Add text focuses the editable words immediately. Typing updates the preview. Uploading a logo selects it and places it within the default print area.
+- **STUDIO-02** Placement and Undo are available beside the preview. The tee offers chest and sleeve placements, the mug offers centring and fitting. Fine-tune contains precision and layer controls, including keyboard alternatives to dragging.
+- **STUDIO-03** On each tee face, a centred design follows the folds while keeping its printed proportions. The pattern stays continuous at the armhole. Check both faces against the [surface calibration tests](../tests/teeArtworkSurface.test.ts) and the [panel tests](../tests/teePanels.test.ts).
+- **STUDIO-04** In the live preview, move a tee layer from chest to sleeve and a mug layer across its print face. Switch to the flat editor and confirm the positions agree. Orbiting, zooming and leaving full screen preserve the design. Verify these interactions on a 3D-capable device.
 - A customer can upload an image, change colour and size, add the item and see it in the cart with the correct mockup.
 - Tee artwork can move from chest to sleeve. Ink extending past the outer edge is trimmed in the mockup and transparent print file. A layer centred entirely off the fabric must be repositioned. Mug artwork outside its rectangular guide blocks add-to-cart.
 - A request that bypasses the UI with an invalid colour, size, quantity or side is rejected with a message.

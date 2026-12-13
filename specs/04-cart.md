@@ -12,6 +12,7 @@ Hold designs until checkout without forcing an account. Prices shown to the cust
 4. The cart shows subtotal; delivery fee is added at checkout.
 5. A line is **unavailable** if its product is inactive or its colour/size is no longer valid; unavailable lines block checkout.
 6. The header cart badge shows the total item quantity.
+7. Editing a line reloads its artwork, private originals and options. Saving replaces the design on the same line. The server checks the cart, product, item and previous design together. A stale editor receives HTTP 409 and must reopen the item.
 
 ## Pricing rules (`pricing.ts`)
 - `unit = base price + Σ extraFee for each decorated side that has an extra fee`.
@@ -19,6 +20,7 @@ Hold designs until checkout without forcing an account. Prices shown to the cust
 - All amounts are integer RWF. Prices are **never** read from the client; the cart is rebuilt from the product table on every request.
 
 ## Acceptance criteria
+- **CART-01** Each decorated face has a labelled, tappable preview. A two-sided tee shows both faces and its back-print fee per item. A single-face design shows one preview. Edit design reopens the cart item.
 - Changing a product price in the console changes the cart total on the next page load.
 - One tee with front + back artwork shows two price lines (RWF 12,500 + RWF 2,500).
 - A cart item id from another cart cannot be modified.

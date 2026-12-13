@@ -41,17 +41,27 @@ export const customers = pgTable("customers", {
   name: text("name").notNull().default(""),
   createdAt: createdAt(),
   accountCreatedAt: timestamp("account_created_at", { withTimezone: true }),
+  passwordHash: text("password_hash"),
+  recoveryDigest: text("recovery_digest"),
+  sessionVersion: integer("session_version").notNull().default(0),
 });
 
 export const otpCodes = pgTable("otp_codes", {
   id: id(),
   phone: text("phone").notNull(),
+  purpose: text("purpose").$type<"checkout" | "enroll">(),
   codeHash: text("code_hash").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   attempts: integer("attempts").notNull().default(0),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("otp_phone_idx").on(t.phone)]);
+
+export const customerAuthLimits = pgTable("customer_auth_limits", {
+  key: text("key").primaryKey(),
+  attempts: integer("attempts").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
 
 export type DesignSide = {
   side: "front" | "back";
@@ -138,7 +148,7 @@ export const orderItems = pgTable("order_items", {
   unitPrice: integer("unit_price").notNull(),
   lineTotal: integer("line_total").notNull(),
   priceBreakdown: jsonb("price_breakdown").$type<{ label: string; amount: number }[]>().notNull(),
-}, (t) => [index("order_items_order_idx").on(t.orderId)]);
+}, (t) => [index("order_items_order_idx").on(t.orderId), index("order_items_design_idx").on(t.designId)]);
 
 export const payments = pgTable("payments", {
   id: id(),

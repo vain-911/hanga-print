@@ -1,7 +1,7 @@
 import {
   CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial,
   LinearToneMapping, MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace,
-  Raycaster, Vector2, Vector3, WebGLRenderer, Texture, type BufferGeometry,
+  Raycaster, Vector2, Vector3, WebGLRenderer, Texture, type BufferGeometry, type Group,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { PrintArea } from "@/db/schema";
@@ -14,12 +14,14 @@ import type { FindArtwork, PreviewProduct, PrintPoint, PrintSide } from "./previ
 
 const stages = {
   mug: { camera: [0.9, 8.8, 31], target: [0.9, -0.2, 0], polar: [Math.PI / 8, Math.PI / 2 + 0.1], shadow: [15, 12, 0.45, -4.78] },
-  tee: { camera: [0, 5, 166], target: [0, -0.8, 0], polar: [Math.PI / 3, Math.PI * 0.64], shadow: [65, 25, 0, -36.7] },
+  tee: { camera: [0, 39, 158], target: [0, -0.8, 0], polar: [Math.PI / 3, Math.PI * 0.64], shadow: [65, 25, 0, -36.7] },
 } as const;
 
-export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProduct, areas: PrintArea[], findArtwork: FindArtwork, onSpinChange: (active: boolean) => void) {
+export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProduct, areas: PrintArea[], findArtwork: FindArtwork, onSpinChange: (active: boolean) => void, teeTemplate: Group | null) {
+  if (kind === "tee" && !teeTemplate) throw new Error("Tee template is required");
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.toneMapping = kind === "tee" ? LinearToneMapping : NeutralToneMapping;
+  if (kind === "tee") renderer.toneMappingExposure = 0.93;
   const scene = new Scene();
   const stage = stages[kind];
   const camera = new PerspectiveCamera(30, 1, 0.1, 500);
@@ -72,7 +74,7 @@ export function createPreviewScene(canvas: HTMLCanvasElement, kind: PreviewProdu
     scene.add(key, rim, fill);
   }
 
-  const model = kind === "tee" ? createTeeModel(areas, render) : createMugModel(areas);
+  const model = teeTemplate && kind === "tee" ? createTeeModel(teeTemplate, areas, render) : createMugModel(areas);
   for (const surface of Object.values(model.surfaces)) {
     surface.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   }

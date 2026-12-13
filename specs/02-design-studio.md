@@ -22,6 +22,10 @@ The Fabric editor owns the artwork on each face. The Three.js preview uses that 
 
 The mug wraps its single print face around the cylinder. The tee maps its front and back across the torso, sleeves and collar under fixed studio lighting. Its full-screen viewer adds camera angles, a print guide, spin, background selection and a downloadable preview. The print files used for production are defined in [artwork checks and print files](03-artwork-checks-and-print-files.md).
 
+### Worn Classic Tee preview
+
+The Classic Tee uses a pre-shaped, hollow crew-neck garment. Its shoulders support the sleeves, the torso has a chest and back profile, and the hem hangs clear of the waist. The model carries the front and back flat-pattern coordinates used by saved artwork. Cotton and ink share the folds and contact shadows of this model under the fixed studio light.
+
 ## Saved design
 A design stores per side: the Fabric canvas JSON, the exported print file key, the mockup preview key, a `hasArtwork` flag and the lowest effective DPI. It also stores the original uploads and the computed `checks` (`outOfBounds`, `lowResolution`, `minDpi`).
 
@@ -45,6 +49,7 @@ Drafts belong to this browser profile. Reopening the server-rendered studio requ
 - **STUDIO-01** On tee and mug, Add text focuses the editable words immediately. Typing updates the preview. Uploading a logo selects it and places it within the default print area.
 - **STUDIO-02** Placement and Undo are available beside the preview. The tee offers chest and sleeve placements, the mug offers centring and fitting. Fine-tune contains precision and layer controls, including keyboard alternatives to dragging.
 - **STUDIO-03** On each tee face, a centred design follows the folds while keeping its printed proportions. The pattern stays continuous at the armhole. Check both faces against the [surface calibration tests](../tests/teeArtworkSurface.test.ts) and the [panel tests](../tests/teePanels.test.ts).
+- **STUDIO-05** Inspect the tee from the front, side, back and three-quarter angles. The former shallow form and shadows from the flat-lay photo made folds appear rigid, especially on white. The worn tee must show an open neck, sleeve interiors, soft folds and a fine knit visible on zoom. Inspect white and black at phone size and compare a physical sample before approving fit for production.
 - **STUDIO-04** In the live preview, move a tee layer from chest to sleeve and a mug layer across its print face. Switch to the flat editor and confirm the positions agree. Orbiting, zooming and leaving full screen preserve the design. Verify these interactions on a 3D-capable device.
 - A customer can upload an image, change colour and size, add the item and see it in the cart with the correct mockup.
 - Tee artwork can move from chest to sleeve. Ink extending past the outer edge is trimmed in the mockup and transparent print file. A layer centred entirely off the fabric must be repositioned. Mug artwork outside its rectangular guide blocks add-to-cart.

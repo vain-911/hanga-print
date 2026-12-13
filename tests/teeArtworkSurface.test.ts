@@ -1,19 +1,42 @@
+import { readFile } from "node:fs/promises";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BufferAttribute, Raycaster, Texture, TextureLoader, Vector2, Vector3 } from "three";
+import { BufferAttribute, Mesh, Raycaster, Texture, TextureLoader, Vector2, Vector3 } from "three";
 import { createTeeModel } from "../src/components/studio/teeModel";
 import { fullTeeArea } from "../src/lib/teePanels";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+const template = readFile("public/models/classic-tee-worn.glb").then(async file =>
+  (await new GLTFLoader().parseAsync(new Uint8Array(file).buffer, "")).scene);
+
+it("STUDIO-05: the baked Classic Tee has a hollow neck and a worn chest profile", async () => {
+  const shell: Mesh[] = [];
+  (await template).traverse(piece => { if (piece instanceof Mesh) shell.push(piece); });
+  const throughNeck = new Raycaster(new Vector3(0, 0.5, 0), new Vector3(0, -1, 0));
+  expect(throughNeck.intersectObjects(shell)).toHaveLength(0);
+  const from = (sign: number) => new Raycaster(new Vector3(0, 0.07, sign), new Vector3(0, 0, -sign))
+    .intersectObjects(shell)[0].point.z;
+  // The asset is in metres. Front and back readings must span an adult chest.
+  expect(from(1) - from(-1)).toBeGreaterThan(0.22);
+  expect(from(1) - from(-1)).toBeLessThan(0.30);
+  for (const side of ["front", "back"]) {
+    const cloth = shell.find(piece => piece.name === side + "_jersey")!.geometry.attributes;
+    expect(cloth.uv.count).toBe(cloth.position.count);
+    expect(cloth.uv1.count).toBe(cloth.position.count);
+    expect(cloth.color.count).toBe(cloth.position.count);
+  }
+});
+
 describe.each(["front", "back"] as const)("%s printed garment", side => {
-  it("binds the chest grid to the length of the fabric and keeps the pattern unfolded", () => {
+  it("binds the chest grid to the length of the fabric and keeps the pattern unfolded", async () => {
     vi.spyOn(TextureLoader.prototype, "load").mockImplementation(() => new Texture());
     const pen = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, setLineDash() {} };
     vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
     const back = side === "back";
     const rect = back ? { x: 292, y: 150, w: 216, h: 278 } : { x: 296, y: 214, w: 214, h: 275 };
     const area = fullTeeArea({ side, label: side, mockup: "", rect, widthCm: 28, heightCm: 36, extraFee: 0 });
-    const surface = createTeeModel([area], () => {}).surfaces[side]!;
+    const surface = createTeeModel(await template, [area], () => {}).surfaces[side]!;
     const ray = new Raycaster();
     function sample(x: number, y: number) {
       ray.set(new Vector3(x, y, back ? -50 : 50), new Vector3(0, 0, back ? 1 : -1));

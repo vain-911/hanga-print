@@ -15,8 +15,8 @@ export function createTeeLighting(renderer: WebGLRenderer) {
     for (let x = 0; x < width; x++) {
       const longitude = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
       direction.set(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude), Math.cos(latitude) * Math.sin(longitude));
-      const bounce = 0.80 + 0.14 * direction.y;
-      const radiance = bounce + 2.05 * Math.max(0, direction.dot(key)) ** 5;
+      const bounce = 0.62 + 0.19 * direction.y;
+      const radiance = bounce + 2.35 * Math.max(0, direction.dot(key)) ** 5;
       const i = 4 * (y * width + x);
       data[i] = data[i + 1] = data[i + 2] = DataUtils.toHalfFloat(radiance);
       data[i + 3] = DataUtils.toHalfFloat(1);

@@ -76,7 +76,7 @@ export default function Studio({ product, initialColor, saved }: { product: Stud
   const [side, setSide] = useState<PrintArea["side"]>(areas[0].side);
   const activeSide = useRef(side);
   activeSide.current = side;
-  const [previewView, setPreviewView] = useState({ side: areas[0].side, angle: 0 });
+  const [previewView, setPreviewView] = useState({ side: areas[0].side, angle: tee && !saved ? Math.PI / 8 : 0 });
   const [size, setSize] = useState<string | null>(saved?.size ?? null);
   const [qty, setQty] = useState(saved?.quantity ?? 1);
   const [sides, setSides] = useState<Record<string, SideState>>(() => Object.fromEntries(areas.map((a) => [a.side, { issues: [], count: 0, outOfBounds: false, minDpi: null }])));

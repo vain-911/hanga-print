@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Group } from "three";
+import { loadTeeTemplate } from "./teeModel";
 import { Icon } from "@/components/Icon";
 import type { PrintArea } from "@/db/schema";
 import type { DragMode, FindArtwork, PreviewProduct, PrintSide } from "./previewModel";
@@ -27,6 +29,7 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof createPreviewScene> | null>(null);
+  const [teeTemplate, setTeeTemplate] = useState<Group | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
@@ -93,10 +96,21 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
   const label = kind === "tee" ? "T-shirt" : "mug";
 
   useEffect(() => {
-    if (unavailable) return;
+    if (kind !== "tee") return;
+    const controller = new AbortController();
+    loadTeeTemplate(controller.signal).then(template => {
+      if (!controller.signal.aborted) setTeeTemplate(template);
+    }).catch(() => {
+      if (!controller.signal.aborted) setUnavailable(true);
+    });
+    return () => controller.abort();
+  }, [kind]);
+
+  useEffect(() => {
+    if (unavailable || (kind === "tee" && !teeTemplate)) return;
     const element = canvas.current!;
     try {
-      scene.current = createPreviewScene(element, kind, areas, artwork.findTarget, setSpinning);
+      scene.current = createPreviewScene(element, kind, areas, artwork.findTarget, setSpinning, teeTemplate);
     } catch {
       setUnavailable(true);
       return;
@@ -108,15 +122,15 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [unavailable, kind, areas, artwork]);
+  }, [unavailable, kind, areas, artwork, teeTemplate]);
 
   useEffect(() => {
     scene.current?.setColor(color);
-  }, [color, kind, areas, artwork]);
+  }, [color, kind, areas, artwork, teeTemplate]);
 
   useEffect(() => {
     scene.current?.showSide(view.side, false, view.angle);
-  }, [view, kind, areas, artwork]);
+  }, [view, kind, areas, artwork, teeTemplate]);
 
   useEffect(() => {
     if (!scene.current || unavailable) return;
@@ -137,11 +151,11 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
       unsubscribe();
       cancelAnimationFrame(frame);
     };
-  }, [artwork, areas, kind, unavailable]);
+  }, [artwork, areas, kind, unavailable, teeTemplate]);
 
   useEffect(() => {
     scene.current?.setGuide(guide);
-  }, [guide, kind, areas, artwork]);
+  }, [guide, kind, areas, artwork, teeTemplate]);
 
   const viewer = (
     <>
@@ -179,6 +193,7 @@ export default function ProductPreview({ kind, color, areas, side, view, artwork
           <button type="button" aria-haspopup="dialog" className="btn-ghost btn-sm absolute bottom-2 right-2 lg:hidden"
             onClick={() => expand(true)}>Edit artwork</button>
         )}
+        {kind === "tee" && !teeTemplate && !unavailable && <p role="status" className="absolute inset-0 grid place-items-center text-sm text-slate">Loading T-shirt…</p>}
         {unavailable && (
           <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
             <p className="text-sm text-slate">3D preview is unavailable on this device.</p>
